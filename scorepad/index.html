@@ -147,7 +147,7 @@ back:ico('M216,36H68.53a20.09,20.09,0,0,0-17.15,9.71L5.71,121.83a12,12,0,0,0,0,1
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=n=>n<0?'\u2212'+-n:''+n;
 const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
-const fresh=()=>({screen:'setup',players:[{n:''},{n:''}],targetOn:true,target:75,rounds:[],past:false,entry:null,held:null,sound:true});
+const fresh=()=>({screen:'setup',players:[{n:''},{n:''}],targetOn:false,target:75,rounds:[],past:false,entry:null,held:null,sound:true});
 let S=fresh();
 // the order light leaves the source: [blade, readable text]
 const nextHue=i=>[1,0,1,4,5,6,7,6][i];
@@ -834,7 +834,7 @@ const do_={
   add(){S.players.push({n:''});draw('p'+(S.players.length-1));tune.add(S.players.length-1)},
   sound(){S.sound=!S.sound;draw('son');if(S.sound){tune.toggle(true);tune.round()}},
   remove(b){S.players.splice(+b.dataset.i,1);draw();tune.remove()},
-  toggle(){S.targetOn=!S.targetOn;draw('ton');tune.toggle(S.targetOn)},
+  toggle(){S.targetOn=!S.targetOn;S.picked=true;draw('ton');tune.toggle(S.targetOn)},
   less(){S.target=clampT(S.target-5);document.getElementById('tgt').value=S.target;save();tune.step(false)},
   more(){S.target=clampT(S.target+5);document.getElementById('tgt').value=S.target;save();tune.step(true)},
   start(b){
@@ -889,7 +889,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{fill();if
 function start(d){
   let saved=d&&d.players?d:null;
   if(!saved)try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  if(valid(saved))S=Object.assign(fresh(),saved);
+  if(valid(saved)){S=Object.assign(fresh(),saved);if(!saved.picked&&S.screen==='setup')S.targetOn=false} // a target is off unless someone has chosen one
   draw(null);booting=false}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>S);
