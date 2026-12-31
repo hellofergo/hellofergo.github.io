@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Scorepad in light</title>
+<meta name="claude:search" content="A phone scorepad for board games where every player is a colour of light and a musical note. The game starts in the dark. Blades of grainy spectral light fan out from one white-hot point and climb as scores are typed on a keypad, and the room brightens as someone nears the target. The ending replays the whole game in light and sound. Also a score keeper, score tracker or score sheet app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Every player is a wavelength. One light source, bottom left. The scene never cuts, it only moves. */
+@font-face{font-family:XC;src:url(fonts/xc-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:XC;src:url(fonts/xc-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Sofia;src:url(fonts/sans-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Sofia;src:url(fonts/sans-600.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{--bg:#211F26;--ink:#F7F4EE;--dim:#B9B4C4;--c:#FF8A2B;--ct:#FF9A4A;--xc:XC,"Arial Narrow",sans-serif;--gut:28px;--end:14px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:#17151b;color:var(--ink);font:16px/1.4 Sofia,-apple-system,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+#app{position:relative;height:100%;max-width:430px;margin:0 auto;padding:4px 0 0;display:flex;flex-direction:column;overflow:hidden}
+@media(min-width:600px) and (min-height:900px){#app{height:860px;margin-top:20px}}
+#app>*,.slot>*{position:relative}
+#app>#light{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+@property --c{syntax:'<color>';inherits:true;initial-value:#FF8A2B}
+@property --ct{syntax:'<color>';inherits:true;initial-value:#FF9A4A}
+@property --mid{syntax:'<color>';inherits:true;initial-value:#FFC24A}
+#app{transition:--c .4s,--ct .4s,--mid .4s}
+.slot{display:contents}
+#app>#gone{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+#gone>*{position:absolute;margin:0}
+.main,.quiet{z-index:2}
+#head>*{transform-origin:20px 60%}
+button,input{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+svg{fill:currentColor;display:block}
+.sr{margin:0;position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+nav{height:44px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;color:var(--dim);padding:0 20px}
+nav button{height:44px;font-weight:600;color:var(--ink);justify-self:start;transition:opacity .2s,visibility .2s}
+nav #bend{justify-self:end}
+nav button:disabled{opacity:.35;cursor:default}
+nav .off{opacity:0!important;visibility:hidden}
+h1{flex:none;margin:0;padding:0 20px;font:700 44px/1 var(--xc);letter-spacing:-.005em;overflow-wrap:anywhere}
+h1 i{font-style:normal}
+.stage{flex:1 1 0;min-height:clamp(56px,14vh,150px)}
+.main{flex:none;height:68px;padding-bottom:2px;font:700 36px/1 var(--xc);color:#17120c;background:linear-gradient(90deg,#fff,#FFF0B0 22%,var(--mid,#FFC24A) 62%,var(--ct));box-shadow:0 -6px 40px -14px color-mix(in srgb,var(--c) 55%,transparent);transition:opacity .25s}
+.main:active{filter:brightness(1.12) saturate(1.2)}
+.main:disabled{color:rgba(255,255,255,.62);background:rgba(255,255,255,.07);box-shadow:none;filter:none;cursor:default}
+.quiet{flex:none;height:52px;font-weight:600}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+/* Set up */
+.top{flex:none;display:flex;align-items:center;justify-content:space-between;padding-right:20px}
+.snd{gap:10px;font-size:15px;color:var(--dim)}
+.who{flex:0 1 auto;overflow-y:auto;padding:8px 20px 0}
+.row{display:flex;align-items:center;height:var(--rh,44px)}
+.row input{flex:1;height:100%;border:0;background:none;padding:0;outline:0;font:700 calc(var(--rh,44px)*.98)/var(--rh,44px) var(--xc);color:var(--t);caret-color:#fff}
+.row input::placeholder{color:var(--t);opacity:.62}
+.row input{text-shadow:0 0 34px color-mix(in srgb,var(--t) 45%,transparent)}.row:focus-within input{text-shadow:0 0 12px var(--t),0 0 46px var(--t)}
+.icon{width:44px;height:44px;margin-right:-13px;display:grid;place-items:center;color:var(--dim)}
+.add{height:48px;font:700 34px/48px var(--xc);color:var(--ink);display:flex;align-items:center;gap:8px}
+.goal{flex:none;display:flex;align-items:center;gap:12px;height:52px;padding:0 20px;margin-top:4px}
+.goal>span:first-child{flex:1}
+.switch{height:44px;display:flex;align-items:center}
+.switch i{width:50px;height:28px;border-radius:4px;background:rgba(255,255,255,.16);padding:3px;transition:background .2s}
+.switch i::after{content:"";display:block;width:22px;height:22px;border-radius:2px;background:#fff;transition:transform .2s}
+.switch[aria-checked=true] i{background:linear-gradient(90deg,#FFE14D,#FF4B33 45%,#3F62FF)}
+.switch[aria-checked=true] i::after{transform:translateX(22px)}
+.step{display:flex;align-items:center}
+.step button{width:44px;height:44px;display:grid;place-items:center}
+.step input{width:58px;height:44px;border:0;background:none;text-align:center;font:700 34px/44px var(--xc);padding:0}
+/* Play */
+.line{position:absolute!important;left:0;right:0;top:0;height:0;font-size:14px;line-height:20px;color:var(--dim)}
+.line i{position:absolute;top:0;height:1px;background:rgba(255,255,255,.28)}
+.line i:first-child{left:0;width:var(--sx,100%);transform-origin:0 0}
+.line i:nth-child(2){left:var(--sx,100%);right:0;transform-origin:100% 0}
+.line span{position:absolute;left:20px;top:3px;white-space:nowrap}
+.line.snap i{background:#fff;animation:snapL .7s cubic-bezier(.3,0,.8,.4) forwards}
+.line.snap i:nth-child(2){animation-name:snapR}
+.line.snap span{animation:snapT .6s ease-in forwards}
+@keyframes snapL{to{transform:translateY(90px) rotate(14deg);opacity:0}}
+@keyframes snapR{to{transform:translateY(130px) rotate(-18deg);opacity:0}}
+@keyframes snapT{to{transform:translateY(70px);opacity:0}}
+.sheet .stage{margin-top:12px}.turn .stage,.finale .stage{margin-top:8px}
+.hush .pad,.hush .up,.hush .rounds,.hush .hint,.hush #ego{opacity:.22;transition:opacity .35s}
+.heads{flex:none;display:grid;align-items:end;height:calc(8px + var(--hh,72px));padding:8px var(--end) 0 var(--gut);text-align:right}
+.heads[hidden]{display:none}
+.heads div{padding-right:8px;transition:opacity .25s}
+.heads span{display:block;font-size:15px;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.heads b{display:block;font:700 var(--ts,60px)/.86 var(--xc);color:var(--t);letter-spacing:-.015em;white-space:nowrap;text-shadow:0 0 30px color-mix(in srgb,var(--t) 38%,transparent)}
+.heads b i{display:inline-block;position:relative;font-style:normal}.heads b s{display:inline-block;text-decoration:none}.heads b u{position:absolute;right:0;top:0;text-decoration:none}
+.turn .heads div:not(.now){opacity:.62}
+.rounds{flex:0 1 auto;min-height:56px;overflow-y:auto;overscroll-behavior:contain;margin-top:6px;padding:8px var(--end) 0 0;-webkit-mask-image:linear-gradient(transparent,#000 16px);mask-image:linear-gradient(transparent,#000 16px)}
+table{width:100%;table-layout:fixed;border-collapse:collapse}
+tbody th{width:var(--gut);padding:0 0 0 12px;text-align:left;font-weight:400;font-size:13px;color:var(--dim)}
+td{padding:0;height:44px;text-align:right;font:500 27px/44px var(--xc)}
+td button,td em{display:block;width:100%;height:44px;padding-right:8px;text-align:right;font-style:normal}
+td em{color:var(--dim)}
+td .on{color:#fff;font-weight:700;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--c) 55%,transparent));border-right:2px solid var(--ct)}
+td .on::after{content:"";display:inline-block;width:2px;height:24px;margin-left:3px;vertical-align:-3px;background:#fff;animation:blink 1.1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.hint{flex:none;margin:8px 20px 0;font-size:15px;line-height:20px;color:var(--dim)}
+.crowd .heads div,.crowd td button,.crowd td em{padding-right:5px}.crowd .heads span{font-size:13px}.crowd td{font-size:24px}
+/* Who is up, and what they scored */
+.up{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;height:clamp(64px,12vh,96px);padding:0 20px;font:700 clamp(64px,12.4vh,100px)/.9 var(--xc);letter-spacing:-.015em}
+.up h1{padding:0;font:inherit;letter-spacing:inherit;color:var(--ct);text-shadow:0 0 44px var(--c);white-space:nowrap}
+.up output{transform-origin:100% 80%;color:#fff;text-shadow:-.03em 0 0 rgba(255,40,60,.8),.03em 0 0 rgba(40,120,255,.85),0 0 14px var(--c),0 0 60px var(--c)}
+.up output:empty::after{content:"";display:block;width:4px;height:.68em;margin-bottom:.12em;background:#fff;box-shadow:0 0 20px var(--c);animation:blink 1.1s steps(2) infinite}
+/* Keypad: one slab of glass, three panes, lit by whoever's turn it is */
+.pad{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+.key{position:relative;height:clamp(44px,7.6vh,62px);font:500 42px/1 var(--xc);display:grid;place-items:center;overflow:hidden;background:linear-gradient(90deg,rgba(10,8,14,.5),color-mix(in srgb,var(--c) calc(14% + var(--r)*11%),transparent) 86%,color-mix(in srgb,var(--ct) calc(34% + var(--r)*13%),transparent));text-shadow:0 1px 10px rgba(0,0,0,.45)}
+.key::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff);opacity:0;transition:opacity .6s}
+.key:active::before{opacity:.75;transition:none}
+.key>*{position:relative;pointer-events:none}
+/* Winner */
+.won{flex:none;padding:0 20px}
+.won h1.in{animation:arrive .9s var(--at,.55s) backwards}
+.won h1{display:inline-block;padding:0 .06em .06em 0;margin-bottom:-.02em;line-height:.84;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#fff 4%,#FFF0A8 20%,#FFB02E 38%,var(--ct) 64%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 26px color-mix(in srgb,var(--c) 60%,transparent))}
+.won p{margin:8px 0 0;font-size:19px;font-weight:600;color:var(--ink);animation:arrive .7s var(--at,.55s) backwards}
+@keyframes arrive{from{opacity:0;transform:translateY(14px);visibility:hidden}}
+.finale .heads,.finale .main,.finale .quiet{animation:arrive .7s calc(var(--at,.55s) + .45s) backwards}
+.finale .stage{min-height:120px}
+/* Things in transit: a digit on its way up the beam, a name on its way to its column, the pen that writes the winner */
+.fly{left:0;top:0;font:700 42px/1 var(--xc);color:#fff;white-space:nowrap;will-change:transform,opacity;text-shadow:0 0 12px var(--c),0 0 34px var(--c)}
+.pen{left:0;top:0;overflow:visible;filter:drop-shadow(0 0 3px var(--t)) drop-shadow(0 0 12px var(--t))}
+.pen path{fill:none;stroke:#fff;stroke-linejoin:round;stroke-linecap:round}
+</style>
+<main id="app"><canvas id="light" aria-hidden="true"></canvas><nav><button id="bback" data-do="back"></button><span id="bmid"></span><button id="bend" data-do="end">End game</button></nav><div id="head" class="slot"></div><div class="stage" id="stage"><div class="line" id="gl" hidden><i></i><i></i><span></span></div></div><div class="heads" id="hd" aria-hidden="true" hidden></div><div id="body" class="slot"></div><div id="foot" class="slot"></div><div id="gone" aria-hidden="true" inert></div></main>
+<p class="sr" id="say" role="status" style="top:0"></p>
+<script>
+{
+const GLY={"!":"m59 208q-8 0-8 10l-9 427q0 10 9 10h102q9 0 9-11l-8-426q0-10-9-10zm43-214q-30 0-46 14q-17 15-17 44v15q0 30 17 45q16 14 46 14q31 0 47-14q16-15 16-45v-15q0-29-16-44q-16-14-47-14z","\"":"m199 403q-12 0-12 12v257q0 11 12 11h76q11 0 11-11v-257q0-12-11-12zm-157 0q-11 0-11 12v257q0 11 11 11h77q11 0 11-11v-257q0-12-11-12z","#":"m82 0q-11 0-11 11v109h-42q-12 0-12 11v60q0 11 12 11h42v209h-42q-12 0-12 11v60q0 11 12 11h42v109q0 11 11 11h57q12 0 12-11v-109h99v109q0 11 12 11h58q11 0 11-11v-109h42q12 0 12-11v-60q0-11-12-11h-42v-209h42q12 0 12-11v-60q0-11-12-11h-42v-109q0-11-11-11h-58q-12 0-12 11v109h-99v-109q0-11-12-11zm69 202h99v209h-99z","$":"m214-6q-86 0-122 52q-37 53-29 140q1 12 9 12h84q9 0 8-11q-5-49 9-75q14-25 45-25q26 0 40 19q15 18 15 56q0 34-9 58q-10 23-34 41l-82 66q-45 35-66 75q-20 41-19 101q1 75 39 117q39 41 111 41q83 0 123-49q40-50 31-138q-1-13-10-13h-85q-9 0-8 13q4 42-8 68q-12 26-41 26q-21 0-34-16q-13-16-14-50q0-33 11-54q12-22 34-41l81-62q32-25 50-51q18-25 26-56q8-32 8-75q0-80-39-125q-40-44-124-44zm-31-82q-9 0-9 9v83l88 5v-88q0-9-10-9zm-9 734v87q0 9 9 9h69q10 0 10-9v-87z","%":"m158 0q-11 0-7 13l129 331l108 305q3 7 11 7h73q13 0 6-13l-122-312l-115-324q-3-7-11-7zm-7 317q-57 0-85 35q-27 34-27 87v99q0 53 27 88q28 35 85 35q58 0 85-35q28-35 28-88v-99q0-53-28-87q-27-35-85-35zm0 73q38 0 38 48v102q0 24-9 36q-9 11-29 11q-19 0-27-11q-9-12-9-36v-102q0-48 36-48zm327-396q-57 0-85 34q-28 35-28 88v99q0 53 28 88q28 35 85 35q58 0 86-35q27-35 27-88v-99q0-53-27-88q-28-34-86-34zm0 74q20 0 28 12q9 11 9 35v102q0 24-9 36q-8 12-28 12q-19 0-28-12q-8-12-8-36v-102q0-24 8-35q9-12 28-12z","&":"m338 0q-9 0-12 5l-226 357q-24 37-38 78q-14 40-14 87q0 66 32 100q32 34 92 34q55 0 84-31q29-32 29-90q0-33-9-65q-9-32-28-65q-20-33-52-70l-50 58q28 37 40 66q13 30 13 67q0 26-7 39q-8 13-23 13q-16 0-25-13q-9-13-9-41q0-29 9-59q10-31 28-59l257-398q3-5 2-9q-1-4-7-4zm-164-6q-69 0-108 42q-39 43-39 119q0 33 6 62q6 29 19 57q13 27 35 56q22 30 53 62l34-73q-19-30-32-55q-14-25-20-50q-7-24-7-54q0-41 17-64q18-23 49-23q57 0 86 71q29 72 29 214q0 11 12 11h64q11 0 11-11q0-115-25-196q-25-82-72-125q-47-43-112-43z","'":"m42 403q-11 0-11 12v257q0 11 11 11h77q11 0 11-11v-257q0-12-11-12z","(":"m118-162q-30 34-50 62q-19 28-28 62q-8 34-8 87v456q0 54 8 88q9 34 28 62q20 28 50 61q10 9 19 1l45-45q4-4 4-8q0-5-4-9q-20-26-33-47q-13-21-19-46q-6-25-6-63v-444q0-38 6-63q6-26 19-46q13-21 33-46q4-5 4-10q0-4-4-8l-45-45q-9-8-19 1z",")":"m62-163l-45 45q-5 4-5 8q1 5 5 10q21 25 34 46q13 20 19 46q5 25 5 63v444q0 38-6 63q-6 25-19 46q-13 21-33 47q-4 4-5 9q0 4 5 8l45 45q10 9 18-1q32-33 51-61q19-28 27-62q9-34 9-88v-456q0-53-9-87q-8-34-27-62q-19-28-51-62q-8-10-18-1z","*":"m110 440l-43 34q-8 7-1 13l48 49l-68 13q-5 1-7 5q-2 3-1 7l17 51q4 10 14 5l62-32l-6 76q-1 8 6 8h52q5 0 6-3q1-2 1-5l-6-77l62 33q4 3 8 1q5-1 6-7l17-50q2-4-1-7q-2-3-6-4l-71-15l49-49q4-2 4-6q-1-5-4-7l-45-32q-7-5-12 4l-34 58l-33-60q-5-10-14-3z","+":"m178 161q-11 0-11 12v85h-86q-11 0-11 10v65q0 11 11 11h86v86q0 11 11 11h64q11 0 11-11v-86h85q12 0 12-11v-65q0-10-12-10h-85v-85q0-12-11-12z",",":"m28-139q-11 0-9 11l45 248q2 11 11 11h100q6 0 9-3q2-4 0-10l-73-249q-2-8-10-8z","-":"m46 225q-11 0-11 11v59q0 11 11 11h224q11 0 11-11v-59q0-11-11-11z",".":"m101-6q-30 0-49 16q-18 15-18 45v15q0 30 18 46q19 15 49 15q33 0 50-15q17-16 17-46v-15q0-30-17-45q-17-16-50-16z","/":"m15 0q-10 0-6 11l176 635q1 9 10 9h74q9 0 6-12l-176-634q-2-9-9-9z","0":"m199-6q-82 0-125 50q-42 49-42 144v279q0 96 42 145q43 49 125 49q82 0 125-49q42-49 42-145v-279q0-95-42-144q-43-50-125-50zm0 93q33 0 48 25q15 25 15 78v274q0 54-15 79q-15 25-48 25q-32 0-47-25q-16-25-16-79v-274q0-53 16-78q15-25 47-25z","1":"m33 0q-11 0-11 11v70q0 11 11 11h91l1 449l-88-33q-5-2-8 0q-3 2-3 7v70q0 9 8 12l151 59q6 3 12 3h19q11 0 11-11v-556h85q11 0 11-11v-70q0-11-11-11z","2":"m38 0q-11 0-11 11v71q0 57 15 99q14 42 38 74q23 32 49 58q26 26 49 51q24 26 38 56q15 30 15 69v15q0 35-11 50q-12 16-38 16q-29 0-40-22q-11-22-10-65q1-11-11-11h-74q-10 0-11 11q-3 85 34 131q38 47 114 47q74 0 112-39q39-40 39-121q0-57-15-97q-14-40-36-69q-23-29-48-55q-26-25-48-50q-22-26-36-59q-15-33-15-79h184q11 0 11-11v-70q0-11-11-11z","3":"m178-6q-82 0-118 48q-36 47-32 132q1 12 12 12h73q12 0 12-12q0-46 12-68q12-21 44-21q29 0 44 22q15 22 15 68v25q0 45-15 68q-15 23-56 23h-27q-11 0-11 11v65q0 11 11 11h26q31 0 48 24q16 23 16 70v23q0 41-13 58q-13 17-39 17q-30 0-42-21q-13-21-12-64q0-12-12-12h-73q-11 0-12 12q-2 85 37 131q40 45 118 45q73 0 112-41q39-41 39-124q0-60-18-98q-18-38-48-56v-3q35-16 55-53q19-36 19-100q0-96-43-144q-42-48-122-48z","4":"m243 0q-11 0-11 11v111h-212q-12 0-12 12v15q0 5 1 10q1 5 2 8l157 480q3 8 11 8h82q12 0 8-13l-134-427h97l16 208q1 11 11 11h64q11 0 11-11v-208h33q11 0 11-11v-70q0-12-11-12h-33v-111q0-11-11-11z","5":"m173-6q-55 0-90 22q-35 22-49 62q-15 40-11 95q1 7 3 9q3 2 8 2h74q11 0 11-11q-1-40 11-64q11-24 45-24q33 0 48 27q15 26 15 81v36q0 35-7 57q-7 23-22 34q-15 11-40 11q-28 0-59-9q-31-10-59-24q-8-4-13-2q-4 3-4 10l22 338q1 11 11 11h233q12 0 12-11v-70q0-11-12-11h-157l-11-162q22 8 41 12q19 4 41 4q66 0 97-49q31-50 31-159q0-106-40-161q-41-54-129-54z","6":"m199-6q-86 0-127 47q-40 47-40 148v277q0 99 42 147q41 48 125 48q72 0 111-38q40-38 40-109q0-11-11-11h-73q-12 0-12 11q0 27-14 42q-14 14-40 14q-34 0-49-22q-15-22-15-75v-285q0-56 14-80q13-23 47-23q35 0 50 29q15 28 15 95v18q0 56-12 79q-11 22-42 22q-18 0-40-10q-21-9-44-30v81q30 24 62 35q31 11 60 11q62 0 91-46q29-46 29-146q0-115-41-172q-41-57-126-57z","7":"m86 0q-5 0-7 4q-2 4-1 10l155 550h-117v-73q0-11-11-11h-75q-11 0-11 11v153q0 11 11 11h323q10 0 10-10v-7q0-8-2-14l-175-615q-3-9-12-9z","8":"m197-6q-172 0-172 181q0 66 20 111q20 44 59 64q-31 22-46 56q-16 35-16 86q0 82 40 126q40 43 115 43q76 0 115-43q40-44 40-126q0-51-15-86q-15-34-47-56q39-20 59-64q20-45 20-111q0-181-172-181zm0 87q37 0 53 23q16 23 16 74v21q0 57-16 83q-17 26-53 26q-35 0-52-26q-17-26-17-83v-21q0-51 16-74q17-23 53-23zm0 305q27 0 40 20q13 21 13 64v27q0 41-12 60q-13 19-41 19q-27 0-40-19q-13-19-13-60v-27q0-43 14-64q13-20 39-20z","9":"m196-6q-76 0-114 42q-39 41-39 118q0 10 11 10h74q11 0 11-10q0-32 13-50q13-19 42-19q35 0 50 22q15 22 15 75v282q0 57-14 82q-14 24-47 24q-35 0-50-26q-15-25-15-96v-18q0-57 13-81q12-24 41-24q19 0 40 10q21 10 44 30v-81q-30-23-61-34q-30-12-60-12q-62 0-91 48q-29 47-29 148q0 121 40 174q40 53 126 53q86 0 126-49q40-48 40-146v-277q0-98-41-147q-41-48-125-48z",":":"m99 340q-30 0-47 16q-18 15-18 44v15q0 28 18 44q17 16 47 16q31 0 47-16q17-16 17-44v-15q0-29-17-44q-16-16-47-16zm0-346q-30 0-47 16q-18 15-18 44v15q0 29 18 45q17 15 47 15q31 0 47-15q17-16 17-45v-15q0-29-17-44q-16-16-47-16z",";":"m18-139q-10 0-8 11l44 248q2 11 11 11h100q6 0 9-3q2-4 0-10l-72-249q-2-8-11-8zm91 479q-30 0-47 16q-17 15-17 44v15q0 28 17 44q17 16 47 16q31 0 47-16q17-16 17-44v-15q0-29-17-44q-16-16-47-16z","<":"m336 122l-255 132q-7 4-7 12v63q0 8 7 12l254 132q6 2 9-1q2-2 2-8v-84q0-9-6-12l-167-70l167-71q6-3 6-12v-84q0-5-2-8q-3-3-8-1z","=":"m80 338q-11 0-11 11v64q0 11 11 11h260q11 0 11-11v-64q0-11-11-11zm0-159q-11 0-11 11v64q0 11 11 11h260q11 0 11-11v-64q0-11-11-11z",">":"m85 122q-5-2-8 1q-3 3-3 8v84q0 9 7 12l166 71l-166 70q-7 3-7 12v84q0 6 3 8q3 3 8 1l255-132q6-4 6-12v-63q0-8-6-12z","?":"m109 208q-6 0-6 10v41q0 34 10 60q10 26 26 47q16 22 31 44q16 21 26 47q10 26 10 60q0 32-8 45q-9 12-33 12q-29 0-38-24q-9-24-6-72q1-12-9-12h-75q-6 0-8 4q-2 4-2 10q-6 91 29 136q36 45 112 45q74 0 108-35q33-34 33-102q0-43-10-76q-10-33-25-58q-16-26-32-48q-15-21-26-42q-10-22-10-47v-35q0-10-9-10zm48-214q-31 0-47 14q-16 15-16 44v15q0 30 16 45q16 14 47 14q30 0 46-14q16-15 16-45v-15q0-29-16-44q-16-14-46-14z","@":"m313-185q-94 0-159 43q-64 43-98 125q-33 82-33 198v142q0 116 33 198q34 82 100 125q65 43 159 43q92 0 156-43q64-43 97-122q33-79 33-190v-59q0-81-19-137q-19-57-54-86q-36-29-82-29q-37 0-63 19q-26 18-38 50q-12 31-9 71l25 231q-6 4-17 6q-12 1-25 1q-20 0-29-15q-9-16-13-52l-17-168q-3-31 4-44q6-14 21-14q17 0 39 20q21 19 39 45l12-71q-36-42-65-61q-30-19-62-19q-41 0-60 36q-18 37-11 98l19 184q8 71 36 106q29 34 83 34q33 0 63-8q29-9 58-13q8-1 8-13l-28-261q-4-43 6-62q10-19 31-19q20 0 33 18q12 17 18 55q6 38 6 98v57q0 89-21 150q-21 61-65 92q-43 31-109 31q-68 0-112-32q-44-32-66-95q-22-63-22-158v-136q0-94 22-158q22-63 67-95q44-32 111-32h91q12 0 12-11v-62q0-11-12-11z","A":"m8 0q-10 0-8 12l133 634q2 9 11 9h113q9 0 11-9l133-634q2-12-7-12h-95q-8 0-10 8l-67 403q-6 35-12 69q-5 35-9 69h-2q-5-34-9-69q-5-34-11-69l-69-403q-1-8-9-8zm109 144l16 89h132l17-89z","B":"m54 0q-11 0-11 11v633q0 11 11 11h128q88 0 131-41q43-40 43-122q0-52-19-88q-19-36-58-57v-2q47-15 71-55q25-40 25-102q0-94-45-141q-46-47-139-47zm94 90h42q41 0 62 26q20 26 20 79q0 50-20 75q-21 25-61 25h-43zm0 288h36q34 0 52 25q17 25 17 73q0 47-17 68q-17 21-54 21h-34z","C":"m217-6q-89 0-135 52q-47 53-47 164v235q0 108 47 162q46 54 135 54q62 0 104-28q42-28 61-79q18-51 10-120q-2-10-9-10h-87q-10 0-8 11q5 64-12 97q-17 33-60 33q-39 0-58-29q-19-29-19-95v-225q0-68 19-97q20-29 59-29q45 0 60 36q15 35 12 94q-1 12 8 12h85q9 0 11-12q8-105-37-166q-44-60-139-60z","D":"m54 0q-11 0-11 11v633q0 11 11 11h129q109 0 163-67q55-67 55-205v-89q0-149-53-222q-54-72-161-72zm94 95h35q61 0 87 47q27 48 27 149v92q0 91-28 134q-28 43-89 43h-32z","E":"m53 0q-10 0-10 11v633q0 11 9 11h266q9 0 9-11v-73q0-11-9-11h-170v-182h155q9 0 9-11v-69q0-11-9-11h-155v-192h170q9 0 9-11v-73q0-11-9-11z","F":"m52 0q-9 0-9 11v633q0 11 9 11h266q9 0 9-11v-73q0-11-9-11h-170v-192h147q9 0 9-11v-71q0-10-9-10h-147v-265q0-11-8-11z","G":"m188-6q-75 0-114 51q-39 51-39 155v246q0 105 47 160q46 55 134 55q90 0 136-57q46-57 39-155q-1-11-9-11l-87 1q-9 0-8 10q5 55-13 85q-18 31-57 31q-40 0-59-29q-19-29-19-91v-237q0-64 17-91q16-27 57-27q38 0 58 30q20 31 20 93v45h-69q-9 0-9 11v59q0 11 9 11h162q9 0 9-11v-183q0-48 1-79q2-30 5-54q2-12-8-12h-68q-9 0-10 9q-2 12-3 29q-2 16-2 40h-2q-15-39-43-62q-28-22-75-22z","H":"m53 0q-10 0-10 11v633q0 11 10 11h85q10 0 10-11v-262h149v262q0 11 9 11h85q10 0 10-11v-633q0-11-10-11h-85q-9 0-9 11v277h-149v-277q0-11-10-11z","I":"m52 0q-9 0-9 11v633q0 11 9 11h87q9 0 9-11v-633q0-11-9-11z","J":"m23-149q-9-4-12 7l-22 71q-2 6-1 10q2 4 6 5q17 7 28 20q11 14 16 40q5 27 5 72v568q0 11 9 11h87q9 0 9-11v-564q0-73-14-120q-14-47-42-73q-28-26-69-36z","K":"m52 0q-9 0-9 11v633q0 11 9 11h87q9 0 9-11v-164q0-20-1-46q-1-25-1-50q-1-24-3-45h2q11 31 23 67q13 35 30 73l82 170q2 6 10 6h97q12 0 5-13l-125-257l142-372q6-13-6-13h-103q-8 0-10 7l-96 279l-46-87v-188q0-11-9-11z","L":"m53 0q-10 0-10 11v633q0 11 10 11h85q10 0 10-11v-549h159q10 0 10-11v-73q0-11-10-11z","M":"m45 0q-9 0-9 11l8 633q0 11 10 11h109q10 0 11-8l91-351l92 351q1 8 11 8h109q9 0 9-11l9-633q0-11-9-11h-85q-9 0-9 11l-3 324q-1 44 1 83q1 40 3 73h-1q-7-31-16-63q-9-31-19-62l-80-274q-2-8-10-8h-4q-7 0-9 8l-81 274q-10 31-19 62q-8 32-15 63h-2q3-33 5-73q1-39 0-83l-3-324q0-11-9-11z","N":"m52 0q-9 0-9 11v633q0 11 9 11h115q8 0 10-8l91-330q7-25 14-56q8-31 16-63q7-31 11-55h2q-1 20-3 47q-1 26-2 54q-2 29-2 56q-1 26-1 46v299q0 10 9 10h81q9 0 9-10v-634q0-11-9-11h-114q-7 0-10 7l-91 323q-13 47-23 94q-10 46-18 86h-2q2-29 3-68q2-39 3-78q1-38 1-67v-286q0-11-8-11z","O":"m217-6q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q88 0 135-52q47-52 47-156v-252q0-103-47-155q-47-52-135-52zm0 96q39 0 59 27q19 27 19 89v242q0 63-19 90q-20 27-59 27q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27z","P":"m52 0q-9 0-9 11v633q0 11 9 11h123q94 0 139-51q44-51 44-160q0-101-46-155q-45-54-133-54h-31v-224q0-11-9-11zm96 330h27q41 0 59 28q19 28 19 85q0 63-19 90q-18 27-57 27h-29z","Q":"m302-182q-35 0-60 20q-24 21-36 68q-12 46-11 123q0 5 3 8q4 3 7 3l73 2q7 0 7-12q0-51 5-78q4-28 12-38q9-10 20-10q8 0 14 2q6 1 11 2q9 3 9-9v-58q0-11-8-14q-6-3-18-6q-11-3-28-3zm-85 176q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q88 0 135-52q47-52 47-156v-252q0-103-47-155q-47-52-135-52zm0 96q39 0 59 27q19 27 19 89v242q0 63-19 90q-20 27-59 27q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27z","R":"m52 0q-9 0-9 11v633q0 11 9 11h136q95 0 139-45q44-46 44-144q0-73-21-116q-20-44-58-62l-1-1l104-274q3-13-8-13h-94q-7 0-10 7l-90 260h-45v-256q0-11-9-11zm96 356h41q41 0 59 26q18 26 18 79q0 52-19 75q-19 24-60 24h-39z","S":"m182-6q-60 0-96 24q-37 24-52 67q-14 43-9 101q1 12 9 12h85q9 0 8-11q-5-49 10-75q15-25 48-25q30 0 45 18q14 18 14 57q0 34-10 58q-11 23-35 41l-84 66q-45 35-67 75q-22 41-21 101q1 75 40 117q39 41 114 41q86 0 126-49q40-49 32-137q-1-14-9-14h-86q-10 0-8 14q4 42-9 67q-13 26-42 26q-25 0-39-16q-14-16-15-50q0-33 13-55q12-22 36-40l81-63q33-24 52-50q19-25 27-56q9-32 8-75q0-80-40-125q-40-44-126-44z","T":"m138 0q-9 0-9 11v549h-104q-10 0-10 11v73q0 11 10 11h313q9 0 9-11v-73q0-11-9-11h-104v-549q0-11-10-11z","U":"m217-6q-90 0-133 54q-44 55-44 165v432q0 10 9 10h87q9 0 9-10v-429q0-68 17-97q17-29 55-29q39 0 56 28q17 29 17 98v429q0 10 9 10h87q9 0 9-10v-432q0-110-45-165q-44-54-133-54z","V":"m146 0q-7 0-9 8l-129 635q-2 12 8 12h94q9 0 10-8l66-399q6-34 10-70q5-35 10-73h2q3 38 8 73q5 36 11 70l65 398q1 9 10 9h94q9 0 7-12l-127-634q-2-9-9-9z","W":"m125 0q-8 0-9 9l-106 634q-2 12 7 12h87q9 0 11-9l46-307q5-37 9-73q3-37 6-74q2-38 3-76h2q5 34 10 68q5 35 11 68l47 259l-22 118q-3 13 7 13h85q9 0 10-9l57-377q5-35 10-70q4-35 7-70h2q2 39 4 75q2 36 5 73q4 38 9 78l45 304q1 9 9 9h88q9 0 7-12l-106-634q-1-9-9-9h-99q-10 0-11 9l-35 229q-5 31-9 62q-4 32-8 63h-2q-5-31-10-62q-5-31-10-63l-41-229q-1-5-4-7q-2-2-5-2z","X":"m9 0q-12 0-7 13l133 324l-125 305q-5 13 6 13h102q6 0 9-6l40-126q7-25 15-51q8-26 14-52h2q6 26 14 52q8 26 16 52l38 124q2 7 9 7h101q11 0 5-13l-124-306l131-323q6-13-6-13h-102q-7 0-9 7l-45 139q-8 27-16 53q-8 26-15 52h-1q-7-26-14-52q-8-26-16-53l-46-139q-3-7-10-7z","Y":"m153 0q-9 0-9 11v214l-138 417q-4 13 7 13h97q8 0 9-8l50-198q7-28 14-57q7-30 13-59h1q7 29 13 59q7 29 14 58l50 197q1 8 9 8h95q11 0 7-13l-137-416v-215q0-11-8-11z","Z":"m16 0q-8 0-8 10v4q0 7 3 13l163 424q11 28 23 56q12 28 22 52v2q-19-1-39-1q-21 0-40 0h-105q-9 0-9 11v73q0 11 9 11h312q9 0 9-10v-3q0-4 0-8q-1-3-3-6l-170-437q-10-24-21-49q-10-24-20-46v-2q21 1 40 1q18 0 37 0h111q9 0 9-11v-73q0-11-9-11z","[":"m44-160q-12 0-12 11v852q0 11 12 11h135q11 0 11-11v-60q0-11-11-11h-56v-709h56q11 0 11-12v-60q0-11-11-11z","\\":"m195 0q-9 0-10 9l-176 634q-4 12 7 12h72q10 0 12-9l175-634q4-12-6-12z","]":"m8-160q-11 0-11 11v60q0 12 11 12h56v709h-56q-11 0-11 11v60q0 11 11 11h136q11 0 11-11v-852q0-11-11-11z","^":"m31 350q-11 0-7 12l108 313q4 8 11 8h63q7 0 11-8l107-312q5-13-7-13h-76q-9 0-10 8l-57 222l-57-222q-1-8-10-8z","_":"m22-140q-12 0-12 12v58q0 11 12 11h302q11 0 11-11v-58q0-12-11-12z","`":"m125 557q-10 0-15 8l-78 122q-3 6-2 9q2 4 7 4h74q8 0 12-8l65-124q3-4 2-8q-2-3-8-3z","a":"m233 0q-9 0-10 10q-2 17-4 42q-2 26-3 46l-9 12v248q0 32-7 44q-8 12-30 12q-22 0-30-14q-9-13-6-45q1-11-10-11h-72q-11 0-12 14q-5 66 29 102q34 37 104 37q72 0 104-32q32-32 32-108v-232q0-43 1-70q1-27 2-43q1-12-7-12zm-120-6q-42 0-65 35q-23 35-23 97q0 69 31 109q31 40 103 49l56 7v-65l-36-5q-28-3-42-23q-14-21-14-59q0-29 8-45q8-16 23-16q15 0 30 12q15 13 37 43l8-64q-33-41-58-58q-25-17-58-17z","b":"m192-6q-44 0-80 8q-36 7-75 11v659q0 11 9 11h84q9 0 9-11v-584q11-1 22-4q11-2 21-2q25 0 36 18q11 17 11 60v199q0 25-7 36q-8 11-24 11q-18 0-36-14q-17-13-33-35l-6 73q32 34 61 50q29 17 58 17q47 0 68-29q21-29 21-93v-218q0-86-34-125q-34-38-105-38z","c":"m183-6q-76 0-114 43q-38 43-38 130v161q0 85 38 127q38 42 113 42q47 0 80-20q33-20 48-57q16-37 12-86q-1-14-11-14h-73q-5 0-8 3q-2 3-1 8q2 38-9 57q-11 18-37 18q-26 0-38-18q-12-18-12-62v-158q0-45 11-64q12-18 39-18q25 0 35 18q11 17 10 56q0 13 9 13h75q10 0 10-11q1-84-33-126q-34-42-106-42z","d":"m124-6q-46 0-68 31q-23 31-23 98v230q0 72 27 108q28 36 81 36q28 0 53-7q24-7 43-18v-80q-36 18-59 18q-21 0-32-16q-11-16-11-50v-211q0-26 8-37q8-10 25-10q16 0 32 12q16 11 34 36l12-60q-24-37-55-58q-31-22-67-22zm127 6q-8 0-10 10q-2 18-3 45q-2 27-3 43l-10 15v559q0 11 10 11h83q9 0 9-11v-547q0-38 1-66q1-28 2-46q1-13-8-13z","e":"m182-6q-76 0-114 42q-37 42-37 130v163q0 85 38 127q38 41 110 41q75 0 113-42q37-42 37-129v-94q0-10-10-10h-187v-61q0-44 12-63q11-19 38-19q24 0 34 13q11 14 10 43q-1 11 8 11h79q9 0 9-10q2-70-34-106q-35-36-106-36zm-50 299h96v48q0 38-12 55q-11 17-36 17q-24 0-36-17q-12-18-12-55z","f":"m77 0q-9 0-9 11v389h-43q-11 0-11 11v70q0 10 11 10h43v55q0 71 28 107q27 36 85 36q27 0 49-3q23-4 33-9q8-4 8-13v-64q0-5-3-8q-4-2-9 1q-10 3-22 6q-12 3-26 3q-22 0-31-14q-10-14-10-45v-52h68q10 0 10-10v-70q0-11-10-11h-68v-389q0-11-10-11z","g":"m172-191q-83 0-121 29q-38 29-38 87q0 42 19 71q18 29 55 48l69-24q-19-11-30-30q-12-18-12-42q0-28 15-41q15-13 48-13q39-1 54 14q15 14 15 44q0 28-11 42q-11 13-39 16l-78 7q-40 4-62 28q-21 24-21 61q0 25 10 43q10 18 25 31q16 13 32 22l57-31q-17-6-27-16q-9-10-9-23q0-13 7-21q8-8 28-10l75-9q58-6 84-39q26-33 26-103q0-72-40-106q-40-35-131-35zm8 350q-73 0-105 41q-32 40-32 130q0 88 32 128q32 39 105 39q74 0 105-39q31-40 31-128q0-90-31-130q-31-41-105-41zm0 83q25 0 32 18q8 18 8 68q0 50-8 68q-7 18-32 18q-24 0-32-18q-9-18-9-68q0-50 9-68q8-18 32-18zm95 209l-69 29q1 40 4 73q2 33 5 56q1 11 8 11h63q11 0 8-11q-6-38-12-75q-5-37-7-83z","h":"m241 0q-9 0-9 11v346q0 26-8 37q-8 12-25 12q-15 0-31-12q-17-11-34-32l-14 57q27 35 58 57q32 21 69 21q44 0 65-31q22-30 22-95v-360q0-11-9-11zm-195 0q-9 0-9 11v661q0 11 9 11h84q9 0 9-11v-661q0-11-9-11z","i":"m46 0q-9 0-9 11v470q0 10 9 10h84q9 0 9-10v-470q0-11-9-11zm43 565q-29 0-45 15q-17 14-17 41v14q0 28 17 43q16 14 45 14q30 0 45-14q16-15 16-43v-14q0-27-16-41q-15-15-45-15z","j":"m49-188q-3-1-6-1q-3 0-5 4l-49 59q-8 9 0 15q27 25 35 66q9 41 9 112v414q0 10 9 10h84q9 0 9-10v-417q0-64-7-111q-7-47-26-81q-18-34-53-60zm37 753q-29 0-46 15q-16 14-16 41v14q0 28 16 43q17 14 46 14q30 0 46-14q15-15 15-43v-14q0-27-15-41q-16-15-46-15z","k":"m46 0q-9 0-9 11v661q0 11 9 11h84q9 0 9-11v-257q0-20 0-43q0-22-1-44q-1-22-2-42h1q10 26 21 50q11 23 23 48l53 102q3 5 10 5h93q11 0 6-12l-105-186l113-280q5-13-6-13h-95q-8 0-10 7l-72 196l-29-52v-140q0-11-8-11z","l":"m46 0q-9 0-9 11v661q0 11 9 11h84q9 0 9-11v-661q0-11-9-11z","m":"m46 0q-9 0-9 11v356q0 38-1 66q0 28-2 46q-1 12 8 12h73q8 0 9-9q1-12 2-26q1-13 2-26q26 30 52 48q27 19 63 19q29 0 49-15q19-15 27-47q24 28 51 45q26 17 58 17q42 0 63-29q21-30 21-90v-367q0-11-9-11h-84q-9 0-9 11v353q0 22-6 32q-7 10-22 10q-13 0-27-10q-14-9-29-28v-357q0-11-9-11h-84q-9 0-9 11v353q0 22-6 32q-7 10-22 10q-14 0-28-10q-14-9-29-28v-357q0-11-9-11z","n":"m241 0q-9 0-9 11v346q0 26-8 37q-8 12-25 12q-15 0-31-12q-17-11-34-32l-14 57q27 35 58 57q32 21 69 21q44 0 65-31q22-30 22-95v-360q0-11-10-11zm-194 0q-10 0-10 11v356q0 38-1 66q0 28-2 46q-1 12 8 12h71q9 0 11-10q2-17 4-43q2-27 2-44l9-19v-364q0-11-9-11z","o":"m182-6q-74 0-112 42q-39 42-39 126v168q0 83 39 125q38 42 112 42q75 0 113-42q38-42 38-125v-168q0-84-38-126q-38-42-113-42zm0 92q26 0 38 18q11 17 11 59v165q0 42-11 60q-12 18-38 18q-26 0-38-18q-11-18-11-60v-165q0-42 12-59q12-18 37-18z","p":"m226-6q-25 0-52 8q-26 7-47 18v82q14-7 29-14q16-6 32-6q20 0 30 17q10 17 10 56v202q0 27-7 38q-7 11-23 11q-18 0-35-14q-17-14-33-35l-14 62q29 35 59 57q30 21 69 21q43 0 64-29q22-30 22-96v-219q0-81-26-120q-26-39-78-39zm-180-179q-9 0-9 11v546q0 34-1 60q0 27-2 48q-1 11 8 11h71q10 0 11-9q2-12 3-32q1-21 2-41l10-29v-554q0-11-9-11z","q":"m234-185q-9 0-9 11v577q-11 3-23 5q-11 2-21 2q-24 0-35-18q-11-17-11-53v-208q0-24 7-35q8-10 25-10q17 0 35 14q19 14 34 38l4-78q-26-31-56-48q-30-18-62-18q-46 0-68 30q-21 29-21 92v225q0 83 35 119q34 37 101 37q44 0 81-7q38-8 77-11v-653q0-11-9-11z","r":"m46 0q-9 0-9 11v356q0 38-1 66q0 28-2 46q-1 12 8 12h73q8 0 9-9q2-18 4-44q2-27 2-44l9-19v-364q0-11-9-11zm85 332l-7 90q12 18 28 35q16 17 35 29q19 11 40 11q11 0 18-1q5-2 7-6q1-3 1-8q0-22-1-44q-1-22-3-44q-1-10-8-9q-5 2-11 3q-6 0-13 0q-21 0-45-16q-23-15-41-40z","s":"m160-6q-74 0-106 38q-31 39-25 115q1 10 9 10h78q9 0 8-10q-1-39 6-55q8-17 31-17q39 0 39 51q0 24-8 39q-9 15-29 30l-71 54q-31 23-46 53q-16 30-16 72q0 60 34 92q33 31 99 31q69 0 102-35q33-35 29-99q0-11-10-11h-75q-4 0-7 2q-3 3-2 11q2 25-6 39q-9 13-29 13q-34 0-34-40q0-21 8-35q8-14 26-29l69-52q35-27 50-56q16-29 16-74q0-68-35-103q-35-34-105-34z","t":"m186-6q-64 0-91 36q-27 35-27 118v252h-44q-10 0-10 11v70q0 10 10 10h47l11 121q1 9 9 9h70q9 0 9-10v-120h87q9 0 9-10v-70q0-11-9-11h-87v-246q0-37 9-53q9-16 32-16q12 0 23 3q11 2 23 7q10 4 10-7v-70q0-10-8-12q-14-6-33-9q-19-3-40-3z","u":"m125-6q-47 0-67 30q-21 31-21 97v360q0 10 10 10h83q9 0 9-10v-346q0-29 7-39q7-10 22-10q18 0 36 14q17 13 33 36l14-58q-25-37-58-60q-33-24-68-24zm127 6q-8 0-10 10q-2 18-4 45q-1 27-2 43l-10 19v364q0 10 10 10h83q9 0 9-10v-356q0-38 1-66q1-28 2-46q1-13-8-13z","v":"m125 0q-8 0-10 9l-99 471q-3 11 7 11h91q9 0 10-8l37-253q4-32 8-62q4-29 7-61h2q3 32 6 62q4 30 9 62l39 252q2 8 10 8h91q9 0 6-12l-99-470q-2-9-11-9z","w":"m115 0q-9 0-11 9l-87 471q-2 11 7 11h88q9 0 10-10l34-240q4-33 7-67q3-33 6-66h3q4 33 8 66q5 33 10 66l22 131l-15 98q-1 13 7 13h78q9 0 10-9l31-234q5-33 8-66q3-33 6-65h2q4 33 7 67q4 34 8 67l33 239q2 10 9 10h89q9 0 7-11l-87-471q-2-9-11-9h-97q-9 0-11 8l-16 100q-4 29-8 62q-3 32-6 78h-4q-3-46-7-78q-4-33-8-63l-14-98q-1-9-10-9z","x":"m19 0q-6 0-8 4q-2 4 1 9l104 240l-97 226q-2 6-1 9q2 3 7 3h92q10 0 12-7l26-83q6-18 11-40q6-22 12-52h1q6 30 11 52q6 22 12 40l25 84q3 6 11 6h93q5 0 7-3q1-3-1-9l-98-224l106-242q2-5 1-9q-2-4-7-4h-94q-9 0-11 7l-30 93q-6 20-12 43q-7 23-13 50h-2q-6-27-12-51q-6-23-12-42l-32-93q-1-7-11-7z","y":"m95-185q-10 0-7 13l40 174l-114 477q-3 12 7 12h91q10 0 11-9l34-201q5-32 9-69q5-37 9-69h3q4 32 8 69q5 38 10 69l35 202q1 8 10 8h89q5 0 7-3q2-3 0-9l-151-655q-2-9-10-9z","z":"m25 0q-9 0-9 9v2q0 11 4 16l121 286q9 22 18 43q9 22 18 44v1q-17 0-30-1q-13 0-26 0h-79q-9 0-9 11v70q0 10 9 10h259q9 0 9-7v-3q0-9-5-21l-119-282q-9-21-18-42q-10-22-20-44v-1q18 1 30 1q11 0 26 0h84q10 0 10-11v-70q0-11-10-11z","{":"m195-161q-49 0-79 14q-31 14-45 50q-14 36-14 103v174q0 28-6 42q-6 13-22 13h-11q-11 0-11 11v62q0 12 11 12h11q16 0 22 14q6 13 6 41v174q0 68 14 103q14 36 45 50q30 14 79 14q11 0 11-11v-60q0-11-11-11q-19 0-29-6q-11-7-14-23q-4-16-4-46v-172q0-42-12-71q-11-29-37-39q26-10 37-39q12-29 12-70v-172q0-29 4-46q4-16 14-22q10-7 29-7q11 0 11-11v-60q0-11-11-11z","|":"m60-185q-11 0-11 11v993q0 11 11 11h71q11 0 11-11v-993q0-11-11-11z","}":"m11-161q-11 0-11 11v60q0 11 11 11q19 0 29 7q11 6 15 22q4 17 4 46v172q0 41 11 70q11 29 37 39q-26 10-37 39q-11 29-11 71v172q0 30-4 46q-4 16-15 23q-10 6-29 6q-11 0-11 11v60q0 11 11 11q49 0 79-14q31-14 45-50q14-35 14-103v-174q0-28 7-41q6-14 21-14h11q11 0 11-12v-62q0-11-11-11h-11q-15 0-21-13q-7-14-7-42v-174q0-67-14-103q-14-36-45-50q-30-14-79-14z","~":"m267 242q-25 0-41 8q-17 7-34 14q-16 8-41 8q-23 0-43-8q-20-7-30-13q-8-4-8 7v66q0 8 5 10q9 6 29 15q20 9 48 9q27 0 44-7q16-7 32-15q16-8 40-8q23 0 43 9q20 9 31 14q8 2 8-7v-65q0-9-5-12q-9-7-29-16q-19-9-49-9z","¡":"m59 283h86q9 0 9-10l8-426q0-11-9-11h-102q-9 0-9 11l9 426q0 10 8 10zm43 214q31 0 47-14q16-14 16-44v-15q0-30-16-44q-16-14-47-14q-30 0-46 14q-17 14-17 44v15q0 30 17 44q16 14 46 14z","¿":"m230 282q6 0 6-10v-41q0-34-10-60q-10-26-26-47q-15-22-31-44q-16-22-26-48q-10-25-10-59q0-32 9-45q9-12 32-12q29 0 38 24q9 24 6 72q-1 12 9 12h75q6 0 8-4q2-3 2-10q7-91-29-136q-36-45-112-45q-73 0-107 35q-34 34-34 102q0 44 10 76q10 33 26 58q15 26 30 48q16 21 26 42q11 22 11 47v35q0 10 9 10zm-48 214q31 0 47-14q16-15 16-44v-16q0-29-16-44q-16-14-47-14q-30 0-46 14q-16 15-16 44v16q0 29 16 44q16 14 46 14z","À":"m8 0q-10 0-8 12l133 634q2 9 11 9h113q9 0 11-9l133-634q2-12-7-12h-95q-8 0-10 8l-67 403q-6 35-12 69q-5 35-9 69h-2q-5-34-9-69q-5-34-11-69l-69-403q-1-8-9-8zm109 144l16 89h132l17-89zm78 567q-10 0-15 8l-67 105q-3 6-1 10q1 4 6 4h74q5 0 8-2q3-3 5-6l55-107q2-5 1-9q-1-3-7-3z","Á":"m8 0q-10 0-8 12l133 634q2 9 11 9h113q9 0 11-9l133-634q2-12-7-12h-95q-8 0-10 8l-67 403q-6 35-12 69q-5 35-9 69h-2q-5-34-9-69q-5-34-11-69l-69-403q-1-8-9-8zm109 144l16 89h132l17-89zm25 567q-5 0-6 3q-2 4 0 9l56 107q5 8 13 8h73q6 0 8-4q1-4-3-10l-67-105q-4-8-15-8z","Â":"m8 0q-10 0-8 12l133 634q2 9 11 9h113q9 0 11-9l133-634q2-12-7-12h-95q-8 0-10 8l-67 403q-6 35-12 69q-5 35-9 69h-2q-5-34-9-69q-5-34-11-69l-69-403q-1-8-9-8zm109 144l16 89h132l17-89zm-2 573q-10-4-10 4v54q0 9 5 12l85 42q6 3 12 0l85-42q5-3 5-12v-54q0-8-10-4l-86 35z","Ã":"m8 0q-10 0-8 12l133 634q2 9 11 9h113q9 0 11-9l133-634q2-12-7-12h-95q-8 0-10 8l-67 403q-6 35-12 69q-5 35-9 69h-2q-5-34-9-69q-5-34-11-69l-69-403q-1-8-9-8zm109 144l16 89h132l17-89zm118 578q-25 0-40 9q-15 9-35 9q-13 0-23-4q-10-3-19-8q-11-7-11 6v50q0 9 5 13q9 8 22 14q14 6 33 6q24 0 39-9q16-9 35-9q14 0 25 3q10 4 19 10q11 6 11-7v-49q0-10-5-14q-9-8-22-14q-13-6-34-6z","Ä":"m8 0q-10 0-8 12l133 634q2 9 11 9h113q9 0 11-9l133-634q2-12-7-12h-95q-8 0-10 8l-67 403q-6 35-12 69q-5 35-9 69h-2q-5-34-9-69q-5-34-11-69l-69-403q-1-8-9-8zm109 144l16 89h132l17-89zm16 574q-25 0-40 14q-15 13-15 37v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-37q-14-14-39-14zm137 0q-25 0-40 14q-14 13-14 37v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-37q-14-14-40-14z","Å":"m401 12q2-12-7-12h-95q-8 0-10 8l-23 136h-132l-24-136q-1-8-9-8h-93q-10 0-8 12l131 619q-20 22-20 59q0 44 25 68q25 24 65 24q40 0 65-24q24-24 24-68q0-39-20-59zm-227 677q0-43 27-43q27 0 27 43q0 43-27 43q-27 0-27-43zm-27-456h106l-31 178q-6 35-12 71q-5 37-9 71h-2q-5-34-9-71q-5-36-11-71z","Æ":"m8 0q-10 0-7 12l165 635q2 8 10 8h342q9 0 9-11v-73q0-11-9-11h-171v-182h156q9 0 9-11v-69q0-11-9-11h-156v-192h171q9 0 9-11v-73q0-11-9-11h-267q-8 0-8 11v133h-98l-32-136q-1-8-10-8zm154 233h81v240q0 27 0 51q0 25 1 51h-2q-5-26-10-52q-6-26-12-53z","Ç":"m217-6q-89 0-135 52q-47 53-47 164v235q0 108 47 162q46 54 135 54q62 0 104-28q42-28 61-79q18-51 10-120q-2-10-9-10h-87q-10 0-8 11q5 64-12 97q-17 33-60 33q-39 0-58-29q-19-29-19-95v-225q0-68 19-97q20-29 59-29q45 0 60 36q15 35 12 94q-1 12 8 12h85q9 0 11-12q8-105-37-166q-44-60-139-60zm4-186q-14 0-26 2q-12 1-20 2q-8 3-8 10v42q0 9 7 7q4-1 10-1q5-1 12-1q14 0 20 7q7 6 7 19v10q0 14-8 19q-8 6-19 6h-11q-6 0-6 6q0 5 0 10q0 6 1 10l22 76q3 7 9 7h46q10 0 7-11l-21-61h6q22 0 35-15q13-15 13-45v-20q0-39-18-59q-18-20-58-20z","È":"m53 0q-10 0-10 11v633q0 11 9 11h266q9 0 9-11v-73q0-11-9-11h-170v-182h155q9 0 9-11v-69q0-11-9-11h-155v-192h170q9 0 9-11v-73q0-11-9-11zm126 711q-10 0-15 8l-67 105q-3 6-1 10q1 4 6 4h74q5 0 8-2q3-3 5-6l55-107q2-5 1-9q-1-3-7-3z","É":"m53 0q-10 0-10 11v633q0 11 9 11h266q9 0 9-11v-73q0-11-9-11h-170v-182h155q9 0 9-11v-69q0-11-9-11h-155v-192h170q9 0 9-11v-73q0-11-9-11zm74 711q-5 0-7 3q-1 4 1 9l56 107q5 8 13 8h73q6 0 7-4q2-4-2-10l-67-105q-4-8-15-8z","Ê":"m53 0q-10 0-10 11v633q0 11 9 11h266q9 0 9-11v-73q0-11-9-11h-170v-182h155q9 0 9-11v-69q0-11-9-11h-155v-192h170q9 0 9-11v-73q0-11-9-11zm46 717q-10-4-10 4v54q0 9 5 12l85 42q6 3 12 0l85-42q5-3 5-12v-54q0-8-10-4l-86 35z","Ë":"m53 0q-10 0-10 11v633q0 11 9 11h266q9 0 9-11v-73q0-11-9-11h-170v-182h155q9 0 9-11v-69q0-11-9-11h-155v-192h170q9 0 9-11v-73q0-11-9-11zm64 718q-25 0-40 14q-15 13-15 37v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-37q-14-14-39-14zm137 0q-25 0-40 14q-14 13-14 37v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-37q-14-14-40-14z","Ì":"m52 0q-9 0-9 11v633q0 11 9 11h87q9 0 9-11v-633q0-11-9-11zm39 711q-10 0-15 8l-67 105q-3 6-1 10q1 4 6 4h74q5 0 8-2q3-3 5-6l55-107q2-5 1-9q-1-3-7-3z","Í":"m52 0q-9 0-9 11v633q0 11 9 11h87q9 0 9-11v-633q0-11-9-11zm-13 711q-5 0-7 3q-1 4 1 9l56 107q5 8 13 8h73q6 0 7-4q2-4-2-10l-67-105q-4-8-15-8z","Î":"m52 0q-9 0-9 11v633q0 11 9 11h87q9 0 9-11v-633q0-11-9-11zm-41 717q-10-4-10 4v54q0 9 5 12l85 42q6 3 12 0l85-42q5-3 5-12v-54q0-8-10-4l-86 35z","Ï":"m52 0q-9 0-9 11v633q0 11 9 11h87q9 0 9-11v-633q0-11-9-11zm-23 718q-25 0-40 14q-15 13-15 37v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-37q-14-14-39-14zm137 0q-25 0-40 14q-14 13-14 37v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-37q-14-14-40-14z","Ð":"m14 291q-9 0-9 11v60q0 11 9 11h33h164q9 0 9-11v-60q0-11-9-11zm44-291q-11 0-11 11v633q0 11 11 11h128q110 0 164-67q55-67 55-205v-89q0-149-53-222q-54-72-161-72zm94 95h35q61 0 87 47q26 48 26 149v92q0 91-28 134q-27 43-88 43h-32z","Ñ":"m52 0q-9 0-9 11v633q0 11 9 11h115q8 0 10-8l91-330q7-25 14-56q8-31 16-63q7-31 11-55h2q-1 20-3 47q-1 26-2 54q-2 29-2 56q-1 26-1 46v299q0 10 9 10h81q9 0 9-10v-634q0-11-9-11h-114q-7 0-10 7l-91 323q-13 47-23 94q-10 46-18 86h-2q2-29 3-68q2-39 3-78q1-38 1-67v-286q0-11-8-11zm204 722q-25 0-40 9q-15 9-35 9q-13 0-23-4q-10-3-19-8q-11-7-11 6v50q0 9 5 13q9 8 23 14q13 6 32 6q24 0 40-9q15-9 34-9q14 0 24 3q11 4 20 10q11 6 11-7v-49q0-10-5-14q-9-8-22-14q-13-6-34-6z","Ò":"m217-6q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q88 0 135-52q47-52 47-156v-252q0-103-47-155q-47-52-135-52zm0 96q39 0 59 27q19 27 19 89v242q0 63-19 90q-20 27-59 27q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27zm-7 621q-10 0-15 8l-67 105q-3 6-2 10q2 4 7 4h74q5 0 8-2q3-3 5-6l55-107q2-5 1-9q-1-3-7-3z","Ó":"m217-6q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q88 0 135-52q47-52 47-156v-252q0-103-47-155q-47-52-135-52zm0 96q39 0 59 27q19 27 19 89v242q0 63-19 90q-20 27-59 27q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27zm-59 621q-5 0-6 3q-2 4 0 9l56 107q5 8 13 8h73q6 0 8-4q1-4-3-10l-67-105q-4-8-15-8z","Ô":"m217-6q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q88 0 135-52q47-52 47-156v-252q0-103-47-155q-47-52-135-52zm0 96q39 0 59 27q19 27 19 89v242q0 63-19 90q-20 27-59 27q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27zm-87 627q-10-4-10 4v54q0 9 5 12l85 42q6 3 12 0l85-42q5-3 5-12v-54q0-8-10-4l-86 35z","Õ":"m217-6q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q88 0 135-52q47-52 47-156v-252q0-103-47-155q-47-52-135-52zm0 96q39 0 59 27q19 27 19 89v242q0 63-19 90q-20 27-59 27q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27zm33 632q-25 0-40 9q-15 9-35 9q-13 0-23-4q-10-3-19-8q-11-7-11 6v50q0 9 5 13q9 8 23 14q13 6 32 6q24 0 40-9q15-9 34-9q14 0 24 3q11 4 20 10q11 6 11-7v-49q0-10-5-14q-9-8-22-14q-13-6-34-6z","Ö":"m217-6q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q88 0 135-52q47-52 47-156v-252q0-103-47-155q-47-52-135-52zm0 96q39 0 59 27q19 27 19 89v242q0 63-19 90q-20 27-59 27q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27zm-69 628q-25 0-40 14q-15 13-15 37v13q0 25 15 38q15 14 40 14q25 0 40-14q14-13 14-38v-13q0-24-14-37q-15-14-40-14zm137 0q-25 0-39 14q-15 13-15 37v13q0 25 15 38q14 14 39 14q26 0 40-14q14-13 14-38v-13q0-24-14-37q-14-14-40-14z","Ø":"m50-50q-10 0-6 12l43 120l36 80l148 412l10 48l27 75q2 8 10 8h66q10 0 6-12l-42-116l-34-76l-149-419l-10-48l-28-77q-2-7-9-7zm167 44q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q88 0 135-52q47-52 47-156v-252q0-103-47-155q-47-52-135-52zm0 96q39 0 59 27q19 27 19 89v242q0 63-19 90q-20 27-59 27q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27z","Ù":"m217-6q-90 0-133 54q-44 55-44 165v432q0 10 9 10h87q9 0 9-10v-429q0-68 17-97q17-29 55-29q39 0 56 28q17 29 17 98v429q0 10 9 10h87q9 0 9-10v-432q0-110-45-165q-44-54-133-54zm-6 717q-10 0-15 8l-67 105q-3 6-1 10q1 4 6 4h74q5 0 8-2q3-3 5-6l55-107q2-5 1-9q-1-3-7-3z","Ú":"m217-6q-90 0-133 54q-44 55-44 165v432q0 10 9 10h87q9 0 9-10v-429q0-68 17-97q17-29 55-29q39 0 56 28q17 29 17 98v429q0 10 9 10h87q9 0 9-10v-432q0-110-45-165q-44-54-133-54zm-59 717q-5 0-6 3q-2 4 0 9l56 107q5 8 13 8h73q6 0 8-4q1-4-3-10l-67-105q-4-8-15-8z","Û":"m217-6q-90 0-133 54q-44 55-44 165v432q0 10 9 10h87q9 0 9-10v-429q0-68 17-97q17-29 55-29q39 0 56 28q17 29 17 98v429q0 10 9 10h87q9 0 9-10v-432q0-110-45-165q-44-54-133-54zm-86 723q-10-4-10 4v54q0 9 5 12l85 42q6 3 12 0l85-42q5-3 5-12v-54q0-8-10-4l-86 35z","Ü":"m217-6q-90 0-133 54q-44 55-44 165v432q0 10 9 10h87q9 0 9-10v-429q0-68 17-97q17-29 55-29q39 0 56 28q17 29 17 98v429q0 10 9 10h87q9 0 9-10v-432q0-110-45-165q-44-54-133-54zm-68 724q-25 0-40 14q-15 13-15 37v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-37q-14-14-39-14zm137 0q-25 0-40 14q-14 13-14 37v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-37q-14-14-40-14z","Ý":"m153 0q-9 0-9 11v214l-138 417q-4 13 7 13h97q8 0 9-8l50-198q7-28 14-57q7-30 13-59h1q7 29 13 59q7 29 14 58l50 197q1 8 9 8h95q11 0 7-13l-137-416v-215q0-11-8-11zm-16 711q-5 0-7 3q-1 4 1 9l56 107q5 8 13 8h73q6 0 7-4q2-4-2-10l-67-105q-4-8-15-8z","Þ":"m52 0q-9 0-9 11v633q0 11 9 11h87q9 0 9-11v-95h27q94 0 139-51q44-51 44-159q0-102-46-156q-45-54-133-54h-31v-118q0-11-9-11zm96 225h27q41 0 59 27q19 27 19 85q0 63-19 91q-18 27-57 27h-29z","ß":"m260-6q-55 0-80 30q-24 29-20 91q1 10 8 10h59q7 0 7-9q0-21 5-31q5-10 17-10q14 0 19 11q5 12 5 40q0 32-10 55q-10 23-24 42q-14 19-29 39q-15 20-25 44q-10 25-10 61q0 24 6 45q7 21 15 41q8 20 14 41q6 22 6 48q0 30-10 42q-10 13-30 13q-24 0-34-17q-10-16-10-59v-510q0-11-8-11h-85q-9 0-9 11v505q0 90 35 132q35 41 110 41q69 0 105-33q36-34 36-101q0-33-7-57q-6-25-14-44q-8-20-14-38q-7-18-7-38q0-25 9-44q10-19 24-38q14-18 28-40q14-23 24-53q9-30 9-73q0-67-29-102q-29-34-86-34z","à":"m233 0q-9 0-10 10q-2 17-4 42q-2 26-3 46l-9 12v248q0 32-7 44q-8 12-30 12q-22 0-30-14q-9-13-6-45q1-11-10-11h-72q-11 0-12 14q-5 66 29 102q34 37 104 37q72 0 104-32q32-32 32-108v-232q0-43 1-70q1-27 2-43q1-12-7-12zm-120-6q-42 0-65 35q-23 35-23 97q0 69 31 109q31 40 103 49l56 7v-65l-36-5q-28-3-42-23q-14-21-14-59q0-29 8-45q8-16 23-16q15 0 30 12q15 13 37 43l8-64q-33-41-58-58q-25-17-58-17zm61 563q-10 0-15 8l-78 122q-3 6-1 9q1 4 6 4h74q8 0 12-8l65-124q3-4 1-8q-1-3-7-3z","á":"m233 0q-9 0-10 10q-2 17-4 42q-2 26-3 46l-9 12v248q0 32-7 44q-8 12-30 12q-22 0-30-14q-9-13-6-45q1-11-10-11h-72q-11 0-12 14q-5 66 29 102q34 37 104 37q72 0 104-32q32-32 32-108v-232q0-43 1-70q1-27 2-43q1-12-7-12zm-120-6q-42 0-65 35q-23 35-23 97q0 69 31 109q31 40 103 49l56 7v-65l-36-5q-28-3-42-23q-14-21-14-59q0-29 8-45q8-16 23-16q15 0 30 12q15 13 37 43l8-64q-33-41-58-58q-25-17-58-17zm7 563q-5 0-6 3q-2 4 0 8l65 124q5 8 13 8h73q5 0 7-4q2-3-2-9l-77-122q-5-8-16-8z","â":"m233 0q-9 0-10 10q-2 17-4 42q-2 26-3 46l-9 12v248q0 32-7 44q-8 12-30 12q-22 0-30-14q-9-13-6-45q1-11-10-11h-72q-11 0-12 14q-5 66 29 102q34 37 104 37q72 0 104-32q32-32 32-108v-232q0-43 1-70q1-27 2-43q1-12-7-12zm-120-6q-42 0-65 35q-23 35-23 97q0 69 31 109q31 40 103 49l56 7v-65l-36-5q-28-3-42-23q-14-21-14-59q0-29 8-45q8-16 23-16q15 0 30 12q15 13 37 43l8-64q-33-41-58-58q-25-17-58-17zm-17 560q-10-5-10 4v57q0 9 5 12l78 44q6 4 12 0l79-44q4-3 4-12v-57q0-8-10-4l-79 39z","ã":"m233 0q-9 0-10 10q-2 17-4 42q-2 26-3 46l-9 12v248q0 32-7 44q-8 12-30 12q-22 0-30-14q-9-13-6-45q1-11-10-11h-72q-11 0-12 14q-5 66 29 102q34 37 104 37q72 0 104-32q32-32 32-108v-232q0-43 1-70q1-27 2-43q1-12-7-12zm-120-6q-42 0-65 35q-23 35-23 97q0 69 31 109q31 40 103 49l56 7v-65l-36-5q-28-3-42-23q-14-21-14-59q0-29 8-45q8-16 23-16q15 0 30 12q15 13 37 43l8-64q-33-41-58-58q-25-17-58-17zm95 573q-16 0-28 5q-11 5-20 9q-10 4-22 4q-11 0-21-3q-10-4-19-10q-11-6-11 7v50q0 9 5 13q9 8 22 14q14 5 30 5q17 0 28-4q10-4 20-9q10-4 21-4q12 0 21 4q10 3 19 9q12 5 12-8v-49q0-9-6-13q-8-8-21-14q-14-6-30-6z","ä":"m233 0q-9 0-10 10q-2 17-4 42q-2 26-3 46l-9 12v248q0 32-7 44q-8 12-30 12q-22 0-30-14q-9-13-6-45q1-11-10-11h-72q-11 0-12 14q-5 66 29 102q34 37 104 37q72 0 104-32q32-32 32-108v-232q0-43 1-70q1-27 2-43q1-12-7-12zm-120-6q-42 0-65 35q-23 35-23 97q0 69 31 109q31 40 103 49l56 7v-65l-36-5q-28-3-42-23q-14-21-14-59q0-29 8-45q8-16 23-16q15 0 30 12q15 13 37 43l8-64q-33-41-58-58q-25-17-58-17zm-6 575q-25 0-40 14q-15 14-15 38v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-38q-14-14-39-14zm137 0q-25 0-40 14q-14 14-14 38v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-38q-14-14-40-14z","å":"m233 0q-9 0-10 10q-2 17-4 42q-2 26-3 46l-9 12v248q0 32-7 44q-8 12-30 12q-22 0-30-14q-9-13-6-45q1-11-10-11h-72q-11 0-12 14q-5 66 29 102q34 37 104 37q72 0 104-32q32-32 32-108v-232q0-43 1-70q1-27 2-43q1-12-7-12zm-120-6q-42 0-65 35q-23 35-23 97q0 69 31 109q31 40 103 49l56 7v-65l-36-5q-28-3-42-23q-14-21-14-59q0-29 8-45q8-16 23-16q15 0 30 12q15 13 37 43l8-64q-33-41-58-58q-25-17-58-17zm62 557q-39 0-63 24q-24 24-24 68q0 44 24 69q24 24 63 24q41 0 65-24q23-25 23-69q0-44-23-68q-24-24-65-24zm0 53q25 0 25 39q0 39-25 39q-24 0-24-39q0-39 24-39z","æ":"m113-6q-42 0-65 34q-23 35-23 98q0 70 31 110q32 39 103 49l49 7v66q0 32-8 44q-7 12-30 12q-22 0-30-14q-7-13-6-45q1-11-10-11h-72q-11 0-12 14q-5 66 28 102q34 37 101 37q37 0 59-10q22-10 38-32q19 22 42 32q24 10 54 10q66 0 102-44q37-44 37-127v-94q0-10-10-10h-182v-61q0-44 11-63q12-19 36-19q22 0 32 13q10 14 10 43q0 11 8 11h79q10 0 10-10q0-70-35-106q-34-36-104-36q-48 0-80 18q-33 18-50 54q-29-36-54-54q-25-18-59-18zm41 84q13 0 26 9q13 9 31 33q-1 11-2 21q-1 10-1 21v63l-29-4q-28-4-42-24q-14-20-14-58q0-29 8-45q8-16 23-16zm155 215h91v48q0 38-11 55q-11 17-34 17q-24 0-35-17q-11-17-11-55z","ç":"m183-6q-76 0-114 43q-38 43-38 130v161q0 85 38 127q38 42 113 42q47 0 80-20q33-20 48-57q16-37 12-86q-1-14-11-14h-73q-5 0-8 3q-2 3-1 8q2 38-9 57q-11 18-37 18q-26 0-38-18q-12-18-12-62v-158q0-45 11-64q12-18 39-18q25 0 35 18q11 17 10 56q0 13 9 13h75q10 0 10-11q1-84-33-126q-34-42-106-42zm-6-186q-14 0-26 2q-12 1-20 2q-8 3-8 10v42q0 9 7 7q4-1 10-1q5-1 12-1q14 0 20 7q7 6 7 19v10q0 14-8 19q-8 6-19 6h-11q-6 0-6 6q0 5 0 10q0 6 1 10l22 76q3 7 9 7h46q10 0 7-11l-21-61h6q22 0 35-15q13-15 13-45v-20q0-39-18-59q-18-20-58-20z","è":"m182-6q-76 0-114 42q-37 42-37 130v163q0 85 38 127q38 41 110 41q75 0 113-42q37-42 37-129v-94q0-10-10-10h-187v-61q0-44 12-63q11-19 38-19q24 0 34 13q11 14 10 43q-1 11 8 11h79q9 0 9-10q2-70-34-106q-35-36-106-36zm-50 299h96v48q0 38-12 55q-11 17-36 17q-24 0-36-17q-12-18-12-55zm46 264q-10 0-15 8l-78 122q-3 6-1 9q1 4 6 4h74q8 0 12-8l65-124q3-4 1-8q-1-3-7-3z","é":"m182-6q-76 0-114 42q-37 42-37 130v163q0 85 38 127q38 41 110 41q75 0 113-42q37-42 37-129v-94q0-10-10-10h-187v-61q0-44 12-63q11-19 38-19q24 0 34 13q11 14 10 43q-1 11 8 11h79q9 0 9-10q2-70-34-106q-35-36-106-36zm-50 299h96v48q0 38-12 55q-11 17-36 17q-24 0-36-17q-12-18-12-55zm-8 264q-5 0-6 3q-2 4 0 8l65 124q5 8 13 8h73q5 0 7-4q2-3-2-9l-77-122q-5-8-16-8z","ê":"m182-6q-76 0-114 42q-37 42-37 130v163q0 85 38 127q38 41 110 41q75 0 113-42q37-42 37-129v-94q0-10-10-10h-187v-61q0-44 12-63q11-19 38-19q24 0 34 13q11 14 10 43q-1 11 8 11h79q9 0 9-10q2-70-34-106q-35-36-106-36zm-50 299h96v48q0 38-12 55q-11 17-36 17q-24 0-36-17q-12-18-12-55zm-32 261q-10-5-10 4v57q0 9 5 12l78 44q6 4 12 0l79-44q4-3 4-12v-57q0-8-10-4l-79 39z","ë":"m182-6q-76 0-114 42q-37 42-37 130v163q0 85 38 127q38 41 110 41q75 0 113-42q37-42 37-129v-94q0-10-10-10h-187v-61q0-44 12-63q11-19 38-19q24 0 34 13q11 14 10 43q-1 11 8 11h79q9 0 9-10q2-70-34-106q-35-36-106-36zm-50 299h96v48q0 38-12 55q-11 17-36 17q-24 0-36-17q-12-18-12-55zm-21 276q-25 0-40 14q-15 14-15 38v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-38q-14-14-39-14zm137 0q-25 0-40 14q-14 14-14 38v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-38q-14-14-40-14z","ì":"m46 0q-9 0-9 11v470q0 10 9 10h84q9 0 9-10v-470q0-11-9-11zm41 557q-10 0-15 8l-78 122q-3 6-2 9q2 4 7 4h74q8 0 12-8l65-124q3-4 2-8q-2-3-8-3z","í":"m46 0q-9 0-9 11v470q0 10 9 10h84q9 0 9-10v-470q0-11-9-11zm-13 557q-5 0-7 3q-1 4 1 8l65 124q5 8 13 8h73q5 0 7-4q2-3-2-9l-77-122q-5-8-16-8z","î":"m46 0q-9 0-9 11v470q0 10 9 10h84q9 0 9-10v-470q0-11-9-11zm-36 554q-10-5-10 4v57q0 9 5 12l78 44q6 4 12 0l79-44q4-3 4-12v-57q0-8-10-4l-79 39z","ï":"m46 0q-9 0-9 11v470q0 10 9 10h84q9 0 9-10v-470q0-11-9-11zm-25 569q-25 0-40 14q-15 14-15 38v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-38q-14-14-39-14zm137 0q-25 0-40 14q-14 14-14 38v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-38q-14-14-40-14z","ð":"m182-6q-74 0-112 42q-39 42-39 126v148q0 76 29 114q29 37 81 37q31 0 57-15q27-14 44-36v-85q-13 19-30 33q-17 14-37 14q-20 0-31-16q-11-16-11-52v-141q0-42 11-59q12-18 38-18q27 0 38 18q11 17 11 59v192q3 71-6 122q-9 51-35 86q-26 35-77 54q-5 3-6 7q-1 4 2 8l35 51q4 6 8 7q3 0 9-2q87-30 129-110q43-81 43-206v-210q0-84-38-126q-38-42-113-42zm-41 515q-5-4-9 1l-22 33q-3 5 3 10l165 127q6 4 10-2l20-31q4-6-1-10z","ñ":"m241 0q-9 0-9 11v346q0 26-8 37q-8 12-25 12q-15 0-31-12q-17-11-34-32l-14 57q27 35 58 57q32 21 69 21q44 0 65-31q22-30 22-95v-360q0-11-10-11zm-194 0q-10 0-10 11v356q0 38-1 66q0 28-2 46q-1 12 8 12h71q9 0 11-10q2-17 4-43q2-27 2-44l9-19v-364q0-11-9-11zm174 567q-16 0-27 5q-12 5-22 9q-9 4-21 4q-11 0-21-3q-10-4-19-10q-11-6-11 7v50q0 9 5 13q9 8 23 14q13 5 29 5q17 0 27-4q11-4 21-9q10-4 21-4q12 0 22 4q9 3 18 9q12 5 12-8v-49q0-9-6-13q-8-8-22-14q-13-6-29-6z","ò":"m182-6q-74 0-112 42q-39 42-39 126v168q0 83 39 125q38 42 112 42q75 0 113-42q38-42 38-125v-168q0-84-38-126q-38-42-113-42zm0 92q26 0 38 18q11 17 11 59v165q0 42-11 60q-12 18-38 18q-26 0-38-18q-11-18-11-60v-165q0-42 12-59q12-18 37-18zm-1 471q-10 0-15 8l-78 122q-3 6-2 9q2 4 7 4h74q8 0 12-8l65-124q3-4 2-8q-2-3-8-3z","ó":"m182-6q-74 0-112 42q-39 42-39 126v168q0 83 39 125q38 42 112 42q75 0 113-42q38-42 38-125v-168q0-84-38-126q-38-42-113-42zm0 92q26 0 38 18q11 17 11 59v165q0 42-11 60q-12 18-38 18q-26 0-38-18q-11-18-11-60v-165q0-42 12-59q12-18 37-18zm-56 471q-5 0-6 3q-2 4 0 8l65 124q5 8 13 8h73q5 0 7-4q2-3-2-9l-77-122q-5-8-16-8z","ô":"m182-6q-74 0-112 42q-39 42-39 126v168q0 83 39 125q38 42 112 42q75 0 113-42q38-42 38-125v-168q0-84-38-126q-38-42-113-42zm0 92q26 0 38 18q11 17 11 59v165q0 42-11 60q-12 18-38 18q-26 0-38-18q-11-18-11-60v-165q0-42 12-59q12-18 37-18zm-79 468q-10-5-10 4v57q0 9 5 12l78 44q6 4 12 0l79-44q4-3 4-12v-57q0-8-10-4l-79 39z","õ":"m182-6q-74 0-112 42q-39 42-39 126v168q0 83 39 125q38 42 112 42q75 0 113-42q38-42 38-125v-168q0-84-38-126q-38-42-113-42zm0 92q26 0 38 18q11 17 11 59v165q0 42-11 60q-12 18-38 18q-26 0-38-18q-11-18-11-60v-165q0-42 12-59q12-18 37-18zm33 481q-16 0-27 5q-12 5-22 9q-9 4-21 4q-11 0-21-3q-10-4-19-10q-11-6-11 7v50q0 9 5 13q9 8 23 14q13 5 29 5q17 0 27-4q11-4 21-9q10-4 21-4q12 0 22 4q9 3 18 9q12 5 12-8v-49q0-9-6-13q-8-8-22-14q-13-6-29-6z","ö":"m182-6q-74 0-112 42q-39 42-39 126v168q0 83 39 125q38 42 112 42q75 0 113-42q38-42 38-125v-168q0-84-38-126q-38-42-113-42zm0 92q26 0 38 18q11 17 11 59v165q0 42-11 60q-12 18-38 18q-26 0-38-18q-11-18-11-60v-165q0-42 12-59q12-18 37-18zm-68 483q-25 0-40 14q-15 14-15 38v13q0 25 15 38q15 14 40 14q25 0 40-14q14-13 14-38v-13q0-24-14-38q-15-14-40-14zm137 0q-25 0-39 14q-15 14-15 38v13q0 25 15 38q14 14 39 14q26 0 40-14q14-13 14-38v-13q0-24-14-38q-14-14-40-14z","ø":"m27-51q-5 0-6 3q-1 4 1 9l49 124l39 47l119 291l6 42l29 70q4 6 10 6h65q10 0 6-11l-44-108l-37-44l-126-307l-7-44l-29-71q-4-7-11-7zm155 45q-74 0-112 42q-39 42-39 126v168q0 83 39 125q38 42 112 42q75 0 113-42q38-42 38-125v-168q0-84-38-126q-38-42-113-42zm0 92q26 0 38 18q11 17 11 59v165q0 42-11 60q-12 18-38 18q-26 0-38-18q-11-18-11-60v-165q0-42 12-59q12-18 37-18z","ù":"m125-6q-47 0-67 30q-21 31-21 97v360q0 10 10 10h83q9 0 9-10v-346q0-29 7-39q7-10 22-10q18 0 36 14q17 13 33 36l14-58q-25-37-58-60q-33-24-68-24zm127 6q-8 0-10 10q-2 18-4 45q-1 27-2 43l-10 19v364q0 10 10 10h83q9 0 9-10v-356q0-38 1-66q1-28 2-46q1-13-8-13zm-70 557q-10 0-15 8l-78 122q-3 6-1 9q1 4 6 4h74q8 0 12-8l65-124q3-4 1-8q-1-3-7-3z","ú":"m125-6q-47 0-67 30q-21 31-21 97v360q0 10 10 10h83q9 0 9-10v-346q0-29 7-39q7-10 22-10q18 0 36 14q17 13 33 36l14-58q-25-37-58-60q-33-24-68-24zm127 6q-8 0-10 10q-2 18-4 45q-1 27-2 43l-10 19v364q0 10 10 10h83q9 0 9-10v-356q0-38 1-66q1-28 2-46q1-13-8-13zm-125 557q-5 0-7 3q-1 4 1 8l65 124q5 8 13 8h73q5 0 7-4q2-3-2-9l-77-122q-5-8-16-8z","û":"m125-6q-47 0-67 30q-21 31-21 97v360q0 10 10 10h83q9 0 9-10v-346q0-29 7-39q7-10 22-10q18 0 36 14q17 13 33 36l14-58q-25-37-58-60q-33-24-68-24zm127 6q-8 0-10 10q-2 18-4 45q-1 27-2 43l-10 19v364q0 10 10 10h83q9 0 9-10v-356q0-38 1-66q1-28 2-46q1-13-8-13zm-148 554q-10-5-10 4v57q0 9 5 12l78 44q6 4 12 0l79-44q4-3 4-12v-57q0-8-10-4l-79 39z","ü":"m125-6q-47 0-67 30q-21 31-21 97v360q0 10 10 10h83q9 0 9-10v-346q0-29 7-39q7-10 22-10q18 0 36 14q17 13 33 36l14-58q-25-37-58-60q-33-24-68-24zm127 6q-8 0-10 10q-2 18-4 45q-1 27-2 43l-10 19v364q0 10 10 10h83q9 0 9-10v-356q0-38 1-66q1-28 2-46q1-13-8-13zm-137 569q-25 0-40 14q-15 14-15 38v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-38q-14-14-39-14zm137 0q-25 0-40 14q-14 14-14 38v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-38q-14-14-40-14z","ý":"m95-185q-10 0-7 13l40 174l-114 477q-3 12 7 12h91q10 0 11-9l34-201q5-32 9-69q5-37 9-69h3q4 32 8 69q5 38 10 69l35 202q1 8 10 8h89q5 0 7-3q2-3 0-9l-151-655q-2-9-10-9zm26 742q-5 0-7 3q-1 4 1 8l65 124q5 8 13 8h73q5 0 7-4q2-3-2-9l-77-122q-5-8-16-8z","þ":"m46-185q-9 0-9 11v846q0 11 9 11h84q9 0 9-11v-227q23 24 49 38q25 14 56 14q43 0 64-29q22-30 22-96v-219q0-81-26-120q-26-39-78-39q-21 0-44 6q-23 6-43 15v-189q0-11-9-11zm142 267q20 0 30 17q10 17 10 56v202q0 27-7 38q-7 11-23 11q-15 0-30-10q-14-10-29-27v-273q12-6 24-10q12-4 25-4z","ÿ":"m95-185q-10 0-7 13l40 174l-114 477q-3 12 7 12h91q10 0 11-9l34-201q5-32 9-69q5-37 9-69h3q4 32 8 69q5 38 10 69l35 202q1 8 10 8h89q5 0 7-3q2-3 0-9l-151-655q-2-9-10-9zm14 754q-25 0-40 14q-15 14-15 38v13q0 25 15 38q15 14 40 14q25 0 39-14q15-13 15-38v-13q0-24-15-38q-14-14-39-14zm137 0q-25 0-40 14q-14 14-14 38v13q0 25 14 38q15 14 40 14q26 0 40-14q14-13 14-38v-13q0-24-14-38q-14-14-40-14z","ı":"m46 0q-9 0-9 11v470q0 10 9 10h84q9 0 9-10v-470q0-11-9-11z","Œ":"m217-6q-89 0-135 52q-47 52-47 155v252q0 104 47 156q46 52 135 52q17 0 33-2q15-2 28-4h262q8 0 8-11v-73q0-11-8-11h-171v-182h156q8 0 8-11v-69q0-11-8-11h-156v-192h171q8 0 8-11v-73q0-11-8-11h-262q-13-2-28-4q-16-2-33-2zm0 96q14 0 26 2q12 2 21 7v459q-10 3-22 5q-11 2-25 2q-39 0-59-27q-19-27-19-90v-242q0-62 19-89q20-27 59-27z","œ":"m179-6q-72 0-110 42q-38 42-38 126v168q0 83 38 125q38 42 108 42q37 0 62-13q25-12 43-34q18 23 44 35q26 12 60 12q69 0 106-43q37-42 37-128v-94q0-10-9-10h-188v-61q0-44 12-63q12-19 38-19q24 0 35 13q11 14 9 43q-1 11 8 11h80q9 0 9-10q1-70-34-106q-35-36-105-36q-36 0-60 12q-25 12-43 35q-19-23-43-35q-24-12-59-12zm3 92q26 0 38 18q11 17 11 59v165q0 42-11 60q-12 18-38 18q-26 0-38-18q-11-18-11-60v-165q0-42 11-59q12-18 38-18zm150 207h96v48q0 38-11 55q-11 17-37 17q-25 0-36-17q-12-17-12-55z","–":"m46 225q-11 0-11 11v59q0 11 11 11h386q11 0 11-11v-59q0-11-11-11z","—":"m46 225q-11 0-11 11v59q0 11 11 11h475q11 0 11-11v-59q0-11-11-11z","‘":"m177 655q10 0 9-11l-45-249q-2-10-11-10h-100q-6 0-8 3q-3 4-2 10l73 249q2 8 11 8z","’":"m28 385q-11 0-9 11l45 248q2 11 11 11h100q6 0 9-3q2-4 0-10l-73-249q-2-8-10-8z"};
+const KEY='scorepad-light-v1',MIN=2,MAX=8;
+const $=id=>document.getElementById(id),app=$('app'),say=$('say'),hd=$('hd'),stage=$('stage'),gone=$('gone'),line=$('gl');
+// Phosphor icons, bold
+const ico=(d,s)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 256 256"><path d="${d}"/></svg>`;
+const I={
+x:ico('M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z',18),
+minus:ico('M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z',18),
+plus:ico('M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z',18),
+back:ico('M216,36H68.53a20.09,20.09,0,0,0-17.15,9.71L5.71,121.83a12,12,0,0,0,0,12.34l45.67,76.12A20.09,20.09,0,0,0,68.53,220H216a20,20,0,0,0,20-20V56A20,20,0,0,0,216,36Zm-4,160H70.8L30,128,70.8,60H212ZM103.51,143.51,119,128l-15.52-15.51a12,12,0,0,1,17-17L136,111l15.51-15.52a12,12,0,0,1,17,17L153,128l15.52,15.51a12,12,0,0,1-17,17L136,145l-15.51,15.52a12,12,0,0,1-17-17Z',26)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=n=>n<0?'\u2212'+-n:''+n;
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const fresh=()=>({screen:'setup',players:[{n:''},{n:''}],targetOn:true,target:75,rounds:[],past:false,entry:null,held:null,sound:true});
+let S=fresh();
+// the order light leaves the source: [blade, readable text]
+const nextHue=i=>[1,0,1,4,5,6,7,6][i];
+// the colour each player throws into the room: deeper than their blade, so the dark stays dark
+const ROOM=[[255,120,10],[255,76,8],[255,26,30],[255,30,140],[92,40,255],[24,56,255],[0,150,215],[0,185,105]];
+const HUES=[['#FFD93B','#FFE67A'],['#FF8A2B','#FFB06B'],['#FF3F2A','#FF8371'],['#FF5DB4','#FF97CE'],['#7D55FF','#B7A1FF'],['#2F55FF','#93A8FF'],['#3FE6F0','#8CF3F6'],['#48DB7C','#86ECA9']];
+const hue=(i,n=S.players.length)=>n<2?0:Math.round(i*7/(n-1));
+
+/* Sums */
+const name=i=>S.players[i].n.trim()||'Player '+(i+1);
+function rowsNow(){
+  const r=S.rounds.map(a=>a.slice()),e=S.entry;
+  if(S.screen==='entry'&&e){ if(e.fix){if(e.row[e.p]!=null)r[e.r][e.p]=e.row[e.p]} else r.push(e.row.slice()) }
+  return r}
+const sums=rows=>S.players.map((_,i)=>rows.reduce((t,r)=>t+(r[i]||0),0));
+function standings(){
+  const t=sums(S.rounds),top=Math.max(...t),win=[],rest=[];
+  t.forEach((v,i)=>v===top?win.push(i):rest.push(i));
+  rest.sort((a,b)=>t[b]-t[a]);
+  return{t,top,win,rest}}
+const reached=()=>S.targetOn&&Math.max(...sums(S.rounds))>=S.target;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function valid(d){return d&&Array.isArray(d.players)&&d.players.length>=MIN&&d.players.length<=MAX&&Array.isArray(d.rounds)&&['setup','sheet','entry','win'].includes(d.screen)&&(d.screen!=='entry'||d.entry)}
+/* The light. Each blade runs from the source to a player's total; each facet is a round. */
+const cv=$('light'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'low-power'}),cx=gl?null:cv.getContext('2d'),glow=document.createElement('canvas'),gx=glow.getContext('2d'),soft=document.createElement('canvas'),sfx=soft.getContext('2d');
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),ra=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${Math.max(0,Math.min(1,a)).toFixed(3)})`;
+function noise(size,a){const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d'),d=x.createImageData(size,size);
+  for(let i=0;i<d.data.length;i+=4){const r=Math.random()+Math.random()-1;d.data[i]=d.data[i+1]=d.data[i+2]=r>0?255:0;d.data[i+3]=Math.abs(r)*a}
+  x.putImageData(d,0,0);return c}
+const grain=noise(256,72);
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+let W=0,H=0,D=1,cur=null,goal=null,raf=0,film=null,booting=true;
+function fit(){W=app.clientWidth;H=app.clientHeight;const w=innerWidth,h=innerHeight;D=Math.min(2,devicePixelRatio||1,Math.sqrt(1.25e6/(w*h)));cv.width=w*D;cv.height=h*D;glow.width=Math.ceil(W/8);glow.height=Math.ceil(H/8);soft.width=Math.ceil(W/3);soft.height=Math.ceil(H/3)}
+const held=()=>S.screen==='entry'&&S.targetOn&&!S.past; // while a round is being typed, no blade passes the line: it presses against it
+function scale(){const t=Math.max(...sums(held()?S.rounds:rowsNow()));return S.targetOn?Math.max(S.target,t):Math.max(40,t*1.12)}
+// how wide each player's column is. On the score screen the view pushes in: whoever is up gets the room, the others move aside
+function seats(){
+  const n=S.players.length,room=W-42,e=S.screen==='entry'&&!!S.entry,F=n<3?1.4:n<6?1.6:n<7?1.4:1.25,wt=S.players.map((_,i)=>e&&i===S.entry.p?F:1),sum=wt.reduce((a,b)=>a+b,0);
+  return wt.map((v,i)=>({w:room*v/sum,f:e?+(i===S.entry.p):1}))}
+const capNow=()=>H*(S.screen==='entry'?.082:S.screen==='win'?.1:.135);
+const sizeOf=(w,f,cap,len)=>Math.max(12,Math.min(cap*(.72+.28*f),(w-9)/(.392*len)));
+function aim(){
+  const a=app.getBoundingClientRect(),b=stage.getBoundingClientRect(),n=S.players.length,scr=S.screen;
+  const base=b.bottom-a.top,st=b.height,gut=28,room=W-gut-14,out={base,sx:-6,cols:[],tall:st,stage:st,ghost:0,n,who:-1,cap:capNow(),hot:null};
+  const grey=[150,146,168],col=(x0,x1,h,c,o,bands,fall,c2,f)=>({x0,x1,h,c,o,bands,fall,c2:c2||c,wait:0,peak:0,shade:0,f:f==null?1:f});
+  if(scr==='setup'){ // eight seats; the taken ones are lit
+    const w=room/MAX;
+    for(let i=0;i<MAX;i++){const h=st*(.98-.105*i),on=i<n;out.cols.push(col(gut+w*i,gut+w*(i+1),h,on?rgb(HUES[hue(i)][0]):grey,on?1:.13,[.22,.42,.6,.78].map(f=>f*h),.6,on?rgb(HUES[nextHue(hue(i))][0]):grey))}
+    out.amb=[255,84,20];out.e=.62;out.fl={x:out.sx,y:base,s:0,c:[255,255,255]};out.hot={x:out.sx,y:base,s:0};
+    return out}
+  const rows=rowsNow(),t=sums(rows),win=scr==='win',hold=held(),se=seats(),xs=[gut];
+  let order=t.map((_,i)=>i),max=scale(),low=Math.min(...t),hot=-1;
+  if(win){const s=standings();order=s.win.concat(s.rest);max=s.top}
+  order.forEach((i,k)=>xs.push(xs[k]+(win?room/n:se[i].w)));
+  const lead=Math.max(...t),played=rows.filter(r=>r.some(v=>v!=null)).length,lim=v=>hold?Math.min(v,max):v;
+  out.tall=S.targetOn?st*Math.min(1,S.target/max):st*.9;out.ghost=win||(S.targetOn&&lead>=S.target)?0:!rows.length||scr==='entry'&&!S.rounds.length?1:.5;
+  // the game starts in the dark: the nearer anyone gets to the end, the more light there is
+  out.e=win?1:.1+.9*Math.pow(S.targetOn?Math.max(0,Math.min(1,lead/S.target)):1-Math.exp(-played/6),1.15);
+  for(let i=0;i<MAX;i++){
+    if(i>=n){out.cols.push(col(W,W,0,grey,0,[],0));continue}
+    const k=order.indexOf(i);let c=0;const run=rows.map(r=>c+=r[i]||0),hi=Math.max(0,...run);
+    const h=max>0?Math.max(.02,lim(t[i])/max)*st:(t[i]===low&&low!==lead?.2:.2+.8*(t[i]-low)/Math.max(1,lead-low))*st;
+    const bands=max>0?run.slice(0,-1).filter(v=>v>0&&v<t[i]).slice(-12).map(v=>lim(v)/max*st):[];
+    const turn=scr==='entry'?(S.entry&&S.entry.p===i?1.15:.34):win?1-.5*Math.max(0,k-1)/Math.max(1,n-1):(rows.length&&t[i]===lead?1:.74);
+    const q=col(xs[k],xs[k+1],h,rgb(HUES[hue(i)][0]),turn,bands,win?.6:1,rgb(HUES[nextHue(hue(i))][0]),win?1:se[i].f);
+    if(max>0&&!win&&hi>t[i])q.peak=Math.min(st,lim(hi)/max*st);        // light won, then lost
+    if(max>0&&t[i]<0)q.shade=Math.min(24,Math.max(8,-t[i]/max*st));   // below zero, a blade is a shadow
+    if(hold&&t[i]>=S.target&&(hot<0||t[i]>t[hot]))hot=i;
+    out.cols.push(q)}
+  const up=scr==='entry'&&S.entry?S.entry.p:-1;
+  out.amb=ROOM[hue(up>=0?up:t.indexOf(lead))];if(scr==='sheet'&&!S.rounds.length)out.amb=[255,84,20];
+  const who=up>=0?up:win?order[0]:rows.length&&t.filter(v=>v===lead).length===1?t.indexOf(lead):-1;out.who=who;
+  out.fl=who<0?{x:out.sx,y:base,s:0,c:[255,255,255]}:{x:out.cols[who].x1,y:base-out.cols[who].h,s:up>=0?.5:win?1:.6,c:out.cols[who].c};
+  out.hot=hot<0?{x:out.fl.x,y:out.fl.y,s:0}:{x:out.cols[hot].x1,y:base-st,s:1}; // a blade at the line strains against it
+  return out}
+const mix=(a,b,k)=>a+(b-a)*k;
+const soft4=k=>1-Math.pow(1-k,4);
+function blend(a,b,p){const k=soft4(p),m=(u,v)=>mix(u,v,k);return Object.assign({},b,{base:m(a.base,b.base),tall:m(a.tall,b.tall),ghost:m(a.ghost,b.ghost),e:m(a.e,b.e),amb:b.amb.map((v,i)=>m(a.amb[i],v)),
+  fl:{x:m(a.fl.x,b.fl.x),y:m(a.fl.y,b.fl.y),s:m(a.fl.s,b.fl.s),c:b.fl.c.map((v,i)=>m(a.fl.c[i],v))},
+  cols:b.cols.map((q,i)=>{const o=a.cols[i];
+  return Object.assign({},q,{x0:m(o.x0,q.x0),x1:m(o.x1,q.x1),h:m(o.h,q.h),o:m(o.o,q.o),fall:m(o.fall,q.fall),peak:m(o.peak,q.peak),shade:m(o.shade,q.shade),c:q.c.map((v,j)=>m(o.c[j],v)),c2:q.c2.map((v,j)=>m(o.c2[j],v)),
+    bands:q.bands.map((v,j)=>m(o.bands[j]!=null?o.bands[j]:Math.min(o.h,v),v))})})})}
+/* Shader: every pixel asks how much light reaches it */
+const FRAG=`#version 300 es
+precision highp float;
+uniform vec2 uR,uO,uPulse,uBo;uniform float uD,uT,uSeed,uBase,uSx,uTall,uGhost,uBurst,uH,uE,uCd;uniform int uN;
+uniform vec3 uAmb,uFlC,uCam,uC[8],uK[8];uniform vec4 uA[8],uB[8],uBand[24],uTap,uFl,uBm,uBt,uHot,uCr;
+out vec4 o;
+float h(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(vec2(i,7.)),h(vec2(i+1.,7.)),f);}
+float sq(float x){return x*x;}
+// what comes off the source: white, yellow, orange, red, a last breath of magenta
+vec3 heat(float w){return vec3(1.,.97,.88)*exp(-w*w*30.)*1.5+vec3(1.,.8,.16)*exp(-sq((w-.2)/.15))*1.1+vec3(1.,.36,.06)*exp(-sq((w-.46)/.15))*.85+vec3(1.,.08,.14)*exp(-sq((w-.7)/.17))*.5+vec3(.62,.06,.7)*exp(-sq((w-.95)/.2))*.22;}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,uR.y-gl_FragCoord.y)/uD-uO;
+  p=(p-uCam.xy)/uCam.z+uCam.xy; // the camera: a push in is the whole scene growing about one point
+  float x=p.x-uSx,up=uBase-p.y,dx=max(x,.5),s=up/dx,r=length(vec2(x,up)),an=atan(up,dx),e=uE;
+  float ray=.62+.76*mix(n1(an*24.+uT*.22),n1(an*71.-uT*.16),.42);
+  float on=step(0.,up)*step(0.,x);
+  vec3 L=vec3(0.);
+  for(int i=0;i<8;i++){
+    vec4 A=uA[i];float wd=max(A.y-A.x,1.),len=max(A.y-uSx,1.),dr=p.x-A.y,u=clamp((p.x-A.x)/wd,0.,1.),R=clamp(.5-dr*uD,0.,1.);
+    if(i<uN&&uGhost>.01){ // unlit glass: what is still to be won
+      float g=0.;for(int j=1;j<=4;j++){float S=uTall*(1.-.2*float(j-1))/len,d=(s-S)*dx/sqrt(1.+S*S);g+=clamp(.5-d*uD,0.,1.)*.3+exp(-abs(d)*2.4)*.32;}
+      L+=vec3(.62,.6,.74)*on*R*g*(.07+.3*pow(u,2.2)+.5*exp(-abs(dr)*1.4)*step(dr,0.))*uGhost*.42*ray;}
+    if(A.w<.01)continue;
+    float S=max(A.z,0.)/len,q=inversesqrt(1.+S*S),da=(s-S)*dx*q,cov=clamp(.5-da*uD,0.,1.)*R*on*step(.4,A.z),pk=uB[i].z;
+    if(pk>A.z+1.5&&up>=0.&&x>0.){ // light that was won, then lost: the glass stays, unlit and cracked
+      float S2=pk/len,d2=(s-S2)*dx/sqrt(1.+S2*S2),th=max((S2-S)*dx,1.),wv=clamp((up-S*dx)/th,0.,1.);
+      float k1=abs(fract(wv*1.7+.9*n1(x*.045+float(i)*7.))-.5)*th/1.7,k2=abs(fract(x*.019+.7*n1(wv*5.+float(i)*3.))-.5)/.019,ck=exp(-min(k1,k2)*1.2)*step(.01,wv)*step(wv,.99);
+      L+=mix(uC[i],vec3(.62,.6,.74),.45)*min(A.w,1.)*R*((1.-cov)*clamp(.5-d2*uD,0.,1.)*((.06+.3*pow(u,2.2))*.6*ray+ck*(.1+.3*u))+exp(-abs(d2)*1.6)*.2);}
+    if(A.z<.4)continue;
+    if(up>=0.&&x>0.){
+      float nb=uB[i].y,f=0.,ln=0.;
+      for(int j=0;j<12;j++){if(float(j)>=nb)break;float Sb=uBand[i*3+j/4][j-(j/4)*4]/len,d=(s-Sb)*dx/sqrt(1.+Sb*Sb);f+=clamp(.5-d*uD,0.,1.);ln+=exp(-abs(d)*2.);}
+      f=nb>0.?f/nb:.45;
+      vec3 c=mix(uK[i],uC[i],clamp(.3+.7*f+.35*u,0.,1.)); // the tip leans into the next colour along
+      float w=x/min(135.,len*.78),pane=(.045+.955*pow(u,1.9))*(.5+1.05*f);
+      L+=cov*A.w*(heat(w)*(.3+.5*f)*(.6+.4*ray)+c*c*pane*2.1*ray+mix(c,vec3(1.),.22)*(exp(-max(-dr,0.)*.75)*.85*(.25+.75*u)+exp(-abs(da)*1.3)*.55)+(c+.12)*ln*.17);
+      float ou=length(max(vec2(da,dr),0.));L+=c*A.w*(1.-cov)*(exp(-ou/9.)*.16+exp(-ou/42.)*.085)*smoothstep(0.,.5,x/len);
+    }else if(x>0.)L+=uC[i]*A.w*uB[i].x*pow(u,2.4)*R*(exp(up/120.)*.5+exp(up/14.)*.35);
+  }
+  // the source grows, and the room fills with light, the nearer the game is to its end
+  L+=vec3(1.,.86,.6)*(exp(-r/(13.+12.*e))*(.9+.6*e)+exp(-r/(45.+70.*e))*.3*e)*step(0.,x+30.);
+  float beams=pow(n1(an*38.+uT*.12),3.)*.9+sq(n1(an*13.-uT*.07))*.5;
+  L+=mix(vec3(1.,.88,.66),uAmb,.55)*beams*e*e*(.24*exp(-r/(uH*.55))+.04)*on*smoothstep(0.,.3,an);
+  float ring=exp(-sq((r-uPulse.x)/60.))*uPulse.y;L*=1.+ring*2.6;L+=uAmb*ring*.2;
+  L+=uAmb*(.34*exp(-r/(uH*.3))+.08*exp(-r/(uH*.8))+.008)*(.1+1.25*e);
+  // below zero, a blade is a shadow
+  float sh=0.;vec3 edge=vec3(0.);
+  for(int i=0;i<8;i++){float dp=uB[i].w;if(dp<.5)continue;vec4 A=uA[i];float len=max(A.y-uSx,1.),S=dp/len,d=(-up-S*dx)/sqrt(1.+S*S),ins=step(0.,-up)*step(0.,x)*clamp(.5-(p.x-A.y)*uD,0.,1.)*min(A.w,1.);
+    sh=max(sh,clamp(.5-d*uD,0.,1.)*ins);edge+=uC[i]*ins*(exp(-abs(d)*1.3)*.26+exp(-abs(p.x-A.y)*1.3)*step(d,0.)*.4);}
+  L=L*(1.-.88*sh)+edge;
+  float d=distance(p,uTap.xy);L+=mix(uAmb,vec3(1.),.25)*uTap.w*(exp(-sq((d-uTap.z*620.)/24.))*.75+exp(-d/38.)*.95);
+  // a glint on whoever is in front, and each keypress sends its light up to the blade
+  vec2 fd=p-uFl.xy;float fr=length(fd),tw=.82+.18*sin(uT*2.6);
+  L+=mix(vec3(1.),uFlC,.4)*uFl.z*tw*(exp(-fr/4.)*1.6+exp(-fr/20.)*.3+exp(-abs(fd.y))*exp(-abs(fd.x)/44.)*.6+exp(-abs(fd.x))*exp(-abs(fd.y)/28.)*.45);
+  if(uBm.w>.004){vec2 a=uBm.xy,ab=uBt.xy-a;float tt=clamp(dot(p-a,ab)/max(dot(ab,ab),1.),0.,1.),dd=length(p-a-ab*tt),hd=uBm.z,bw=uBt.z;
+    L+=mix(vec3(1.,.97,.9),uFlC,.45*(1.-uBt.w))*uBm.w*(smoothstep(hd-.55,hd,tt)*step(tt,hd)*(exp(-dd/(1.5*bw))*1.8+exp(-dd/(10.*bw))*.28)+smoothstep(.75,1.1,hd)*exp(-length(p-uBt.xy)/(24.*bw))*1.1);}
+  // a blade held at the line strains against it
+  if(uHot.z>.004){vec2 hv=p-uHot.xy;float hr=length(hv),fk=.8+.2*sin(uT*9.)+.2*n1(uT*3.);
+    L+=vec3(1.,.95,.84)*uHot.z*fk*(exp(-hr/5.)*1.5+exp(-hr/26.)*.32+exp(-abs(hv.y)*1.1)*exp(-abs(hv.x)/70.)*.9);}
+  // glass breaks: the light it held comes away in slivers, each on its own clock. Down when a score is lost, up when the line gives way
+  if(uCr.w<1.5){int ci=int(uCr.x);vec4 A=uA[ci];float len=max(A.y-uSx,1.),S0=uCr.y/len,S1=uCr.z/len,t=uCr.w,inx=step(0.,x)*clamp(.5-(p.x-A.y)*uD,0.,1.),u=clamp((p.x-A.x)/max(A.y-A.x,1.),0.,1.),acc=0.,f0=exp(-t*13.);
+    float th=max((S0-S1)*dx,1.);
+    for(int k=0;k<3;k++){float cw=k==0?5.:k==1?11.:19.,cx=p.x/cw,id=floor(cx)+float(k)*57.+float(ci)*13.,lx=fract(cx),rn=h(vec2(id,3.)),r2=h(vec2(id,9.)),tt=max(t-rn*.22,0.),yy=up+uCd*(tt*tt*(300.+rn*320.)+tt*22.),v=(yy-S1*dx)/th;
+      acc+=step(r2*.55*lx,v)*step(v,1.-(1.-r2)*.6*(1.-lx))*step(.38,rn+r2*.3)*(1.-smoothstep(.25,.78,tt))*(.5+.5*rn);} // each sliver is cut on the slant, like broken glass
+    L+=uC[ci]*acc*inx*(.3+1.1*pow(u,1.5))+vec3(1.)*f0*inx*(step(S1*dx,up)*step(up,S0*dx)*.8+exp(-abs((s-S1)*dx/sqrt(1.+S1*S1))*1.1)*1.5);}
+  L+=mix(vec3(1.,.93,.8),uAmb,.35)*uBurst*uBurst*(2.6*exp(-length(p-uBo)/(uH*(.25+.75*uBurst)))+.5*uBurst);
+  vec3 c=1.-exp(-L*1.25);c=max(mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.28),0.)+vec3(.078,.071,.096)*(.45+.55*e)*(1.-.75*sh)*(1.-.35*smoothstep(.3,1.1,length(p/vec2(390.,uH)-vec2(.35,.6))));
+  float lum=dot(c,vec3(.3,.5,.2)),g=h(floor(gl_FragCoord.xy/max(1.,uD*.7))+uSeed)+h(floor(gl_FragCoord.xy/max(1.,uD*.7))+uSeed+41.)-1.;
+  c+=g*(.035+.2*sqrt(max(lum,0.))*(1.-.55*min(lum,1.)));
+  o=vec4(c,1.);}`;
+let pr=null,U={};
+function boot(){
+  const mk=(t,c)=>{const q=gl.createShader(t);gl.shaderSource(q,c);gl.compileShader(q);if(!gl.getShaderParameter(q,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(q));return q};
+  pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}'));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(pr);gl.useProgram(pr);
+  U={};for(const n of['uR','uO','uPulse','uD','uT','uSeed','uBase','uSx','uTall','uGhost','uBurst','uH','uN','uAmb','uC','uK','uA','uB','uBand','uTap','uE','uFl','uFlC','uBm','uBt','uCam','uHot','uCr','uCd','uBo'])U[n]=gl.getUniformLocation(pr,n)}
+if(gl){boot();cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>{boot();wake()})}
+const fx={T:0,burst:-1e9,pulse:-1e9,tap:[0,0,-1e9],beam:{a:[0,0],b:null,t0:-1e9,dur:.2,life:.6,w:1,white:0},crack:{i:0,h0:0,h1:0,t0:-1e9,dir:1},bo:null},A=new Float32Array(32),B=new Float32Array(32),C=new Float32Array(24),K=new Float32Array(24),BD=new Float32Array(96);
+function lightUp(s,now){
+  if(!gl)return paint(s);
+  const b=app.getBoundingClientRect();gl.viewport(0,0,cv.width,cv.height);BD.fill(0);
+  s.cols.forEach((q,i)=>{A.set([q.x0,q.x1,q.h,q.o],i*4);B.set([q.fall,q.bands.length,q.peak,q.shade],i*4);for(let j=0;j<3;j++){C[i*3+j]=q.c[j]/255;K[i*3+j]=q.c2[j]/255}q.bands.forEach((v,j)=>{BD[i*12+j]=v})});
+  const age=t=>(now-t)/1000,pa=age(fx.pulse),ta=age(fx.tap[2]),ba=age(fx.burst),bm=fx.beam,be=age(bm.t0),cr=fx.crack,ca=age(cr.t0),to=bm.b||[s.fl.x,s.fl.y],bo=fx.bo||[s.sx,s.base],hot=s.hot||{x:0,y:0,s:0};
+  gl.uniform2f(U.uR,cv.width,cv.height);gl.uniform2f(U.uO,b.left,b.top);gl.uniform1f(U.uD,D);gl.uniform1f(U.uT,fx.T);gl.uniform1f(U.uSeed,calm.matches?3:Math.floor(fx.T*14)%97*13.7);
+  gl.uniform1f(U.uBase,s.base);gl.uniform1f(U.uSx,s.sx);gl.uniform1f(U.uTall,s.tall);gl.uniform1f(U.uGhost,s.ghost);gl.uniform1f(U.uH,H);gl.uniform1i(U.uN,s.n);
+  gl.uniform1f(U.uBurst,s.burst!=null?s.burst:ba<1.8?Math.pow(1-ba/1.8,1.6):0);gl.uniform2f(U.uBo,bo[0],bo[1]);gl.uniform2f(U.uPulse,pa*640,pa<1.3?1-pa/1.3:0);gl.uniform4f(U.uTap,fx.tap[0]-b.left,fx.tap[1]-b.top,ta,ta<.8?Math.pow(1-ta/.8,2):0);
+  gl.uniform1f(U.uE,s.e);gl.uniform4f(U.uFl,s.fl.x,s.fl.y,s.fl.s,0);gl.uniform3f(U.uFlC,s.fl.c[0]/255,s.fl.c[1]/255,s.fl.c[2]/255);
+  gl.uniform4f(U.uBm,bm.a[0]-b.left,bm.a[1]-b.top,be/bm.dur,be<bm.life?Math.pow(1-be/bm.life,1.5):0);gl.uniform4f(U.uBt,to[0],to[1],bm.w,bm.white);
+  gl.uniform3f(U.uCam,s.fl.x,s.base,s.z||1);gl.uniform4f(U.uHot,hot.x,hot.y,Math.max(0,hot.s),0);gl.uniform4f(U.uCr,cr.i,cr.h0,cr.h1,ca<1.5?ca:9);gl.uniform1f(U.uCd,cr.dir);
+  gl.uniform3f(U.uAmb,s.amb[0]/255,s.amb[1]/255,s.amb[2]/255);gl.uniform3fv(U.uC,C);gl.uniform3fv(U.uK,K);gl.uniform4fv(U.uA,A);gl.uniform4fv(U.uB,B);gl.uniform4fv(U.uBand,BD);
+  gl.drawArrays(gl.TRIANGLES,0,3)}
+function paint(s){
+  const y=s.base,sx=s.sx;
+  const bb=app.getBoundingClientRect();cx.setTransform(D,0,0,D,bb.left*D,bb.top*D);cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.clearRect(0,0,W,H);
+  cx.globalCompositeOperation='screen';
+  const tri=(x,h)=>{cx.beginPath();cx.moveTo(sx,y);cx.lineTo(x,y-h);cx.lineTo(x,y);cx.closePath()};
+  if(s.ghost>.01)for(let i=0;i<s.n;i++){ // unlit panes: the light still to be won
+    const q=s.cols[i],g=cx.createLinearGradient(q.x0-(q.x1-q.x0)*.4,0,q.x1,0);g.addColorStop(0,'rgba(170,166,190,0)');g.addColorStop(1,`rgba(170,166,190,${(.17*s.ghost).toFixed(3)})`);
+    cx.fillStyle=g;for(const f of [1,.72,.46]){tri(q.x1,s.tall*f);cx.globalAlpha=f===1?1:.45;cx.fill()}
+    cx.globalAlpha=.16*s.ghost;cx.strokeStyle='#fff';cx.lineWidth=.6;cx.beginPath();cx.moveTo(sx,y);cx.lineTo(q.x1,y-s.tall);cx.stroke();cx.globalAlpha=1}
+  for(const q of s.cols){
+    if(q.o<.01||q.h<.5||q.x1-q.x0<1)continue;
+    const L=q.x1-sx,deep=q.c.map(v=>v*.62),g=cx.createLinearGradient(sx,0,q.x1,0),warm=Math.min(120,L*.62),at=(p,c)=>g.addColorStop(Math.max(0,Math.min(1,p)),c);
+    const heat=q.o; // white-hot, yellow, red, then dark until the pane catches its own colour
+    at(0,ra([255,255,255],heat));at(warm*.16/L,ra([255,248,190],.92*heat));at(warm*.4/L,ra([255,190,62],.62*heat));at(warm*.75/L,ra([255,64,36],.36*heat));
+    const a=Math.max(warm,q.x0-sx),cw=q.x1-a-sx+0;
+    at(a/L,ra(deep,.16*q.o));at((a+(L-a)*.45)/L,ra(deep,.8*q.o));at((a+(L-a)*.86)/L,ra(q.c,.95*q.o));at(1,ra(q.c.map(v=>v+(255-v)*.35),q.o));
+    const k=q.bands.length,al=k?1-Math.pow(.3,1/k):0;
+    cx.fillStyle=g;cx.globalAlpha=k?.78:1;tri(q.x1,q.h);cx.fill();
+    cx.globalAlpha=Math.max(al,.09);for(const b of q.bands){tri(q.x1,b);cx.fill()}
+    cx.lineWidth=.7;cx.strokeStyle=ra(q.c.map(v=>v+(255-v)*.6),.55*q.o);
+    cx.globalAlpha=.9;cx.beginPath();cx.moveTo(sx,y);cx.lineTo(q.x1,y-q.h);cx.stroke();
+    cx.globalAlpha=.4;for(const b of q.bands){cx.beginPath();cx.moveTo(sx,y);cx.lineTo(q.x1,y-b);cx.stroke()}
+    cx.globalAlpha=1;
+    if(q.fall>.01){ // the pane carries on down its column, so the eye can follow it to the scores
+      const f=cx.createLinearGradient(0,y,0,y+190),wd=q.x1-q.x0;f.addColorStop(0,ra(q.c,.26*q.o*q.fall));f.addColorStop(1,ra(q.c,0));
+      cx.fillStyle=f;cx.fillRect(q.x0+wd*.55,y,wd*.45,190)}
+  }
+  // bloom: the same light, small and soft, laid back over itself
+  gx.globalCompositeOperation='copy';gx.imageSmoothingEnabled=true;gx.drawImage(cv,0,0,glow.width,glow.height);
+  cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';gx.globalCompositeOperation='source-over';for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[2,1],[-2,-1]]){gx.globalAlpha=.3;gx.drawImage(glow,dx,dy)}gx.globalAlpha=1;
+  sfx.globalCompositeOperation='copy';sfx.imageSmoothingQuality='high';sfx.drawImage(glow,0,0,soft.width,soft.height);
+  cx.globalAlpha=.6;cx.drawImage(soft,0,0,W,H);cx.globalAlpha=1;
+  // grain, only where there is light
+  cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='source-atop';cx.fillStyle=cx.createPattern(grain,'repeat');cx.fillRect(0,0,cv.width,cv.height)}
+/* Motion. Nothing is tweened. Every number that draws the scene is a weight on a spring, so any move can be
+   interrupted by the next one, and a blade that is hit hard overshoots, wobbles and settles like something with mass. */
+const CW=26,SB=MAX*CW,NV=SB+18,X=new Float64Array(NV),V=new Float64Array(NV),G=new Float64Array(NV),SK=new Float64Array(NV),SC=new Float64Array(NV),TOL=new Float64Array(NV);
+{ // [stiffness, damping, how close counts as arrived]
+  const LAY=[230,30,.05],SOFT=[110,21,.004],TINT=[110,21,.6],BOUNCE=[150,12.5,.05],set=(i,p)=>{SK[i]=p[0];SC[i]=p[1];TOL[i]=p[2]};
+  for(let c=0;c<MAX;c++){const o=c*CW;[LAY,LAY,BOUNCE,SOFT,SOFT,BOUNCE,LAY,SOFT].forEach((p,j)=>set(o+j,p));for(let j=8;j<14;j++)set(o+j,TINT);for(let j=0;j<12;j++)set(o+14+j,[150+j%3*16,12.5,.05])}
+  [LAY,LAY,SOFT,SOFT,TINT,TINT,TINT,[210,26,.004],SOFT,SOFT,TINT,TINT,TINT,LAY,LAY,LAY,SOFT,[260,18,.0004]].forEach((p,j)=>set(SB+j,p))}
+// a scene, flattened: per column x0 x1 h o fall peak shade f, two colours, twelve facets; then base tall ghost e amb glide - glint cap hot zoom
+function pack(s,T){
+  for(let c=0;c<MAX;c++){const i=c*CW,q=s.cols[c];T[i]=q.x0;T[i+1]=q.x1;T[i+2]=q.h;T[i+3]=q.o;T[i+4]=q.fall;T[i+5]=q.peak;T[i+6]=q.shade;T[i+7]=q.f==null?1:q.f;
+    for(let j=0;j<3;j++){T[i+8+j]=q.c[j];T[i+11+j]=q.c2[j]}for(let j=0;j<12;j++)T[i+14+j]=j<q.bands.length?q.bands[j]:0}
+  const o=SB,h=s.hot;T[o]=s.base;T[o+1]=s.tall;T[o+2]=s.ghost;T[o+3]=s.e;for(let j=0;j<3;j++){T[o+4+j]=s.amb[j];T[o+10+j]=s.fl.c[j]}T[o+7]=1;T[o+9]=s.fl.s;
+  if(s.cap!=null)T[o+13]=s.cap;if(h&&h.s>0){T[o+14]=h.x;T[o+15]=h.y;T[o+16]=h.s}else T[o+16]=0;T[o+17]=1}
+let glFrom=[0,0],glTo=-1; // the glint rides the tip of one blade, and glides when it changes blades
+function unpack(T,m){
+  const o=SB,cols=[];
+  for(let c=0;c<MAX;c++){const i=c*CW,nb=m.cols[c].bands.length,bands=new Array(nb);for(let j=0;j<nb;j++)bands[j]=T[i+14+j];
+    cols.push({x0:T[i],x1:T[i+1],h:T[i+2],o:T[i+3],fall:T[i+4],peak:T[i+5],shade:T[i+6],f:T[i+7],c:[T[i+8],T[i+9],T[i+10]],c2:[T[i+11],T[i+12],T[i+13]],bands,wait:0})}
+  const tx=glTo<0?m.sx:T[glTo*CW+1],ty=glTo<0?T[o]:T[o]-T[glTo*CW+2],g=T[o+7];
+  return{base:T[o],sx:m.sx,tall:T[o+1],stage:m.stage,ghost:T[o+2],n:m.n,who:m.who,e:T[o+3],amb:[T[o+4],T[o+5],T[o+6]],
+    fl:{x:g>=1?tx:mix(glFrom[0],tx,g),y:g>=1?ty:mix(glFrom[1],ty,g),s:T[o+9],c:[T[o+10],T[o+11],T[o+12]]},cap:T[o+13],hot:{x:T[o+14],y:T[o+15],s:T[o+16]},z:T[o+17],cols}}
+const zero=s=>Object.assign({},s,{cols:s.cols.map(q=>Object.assign({},q,{h:0,peak:0,shade:0,bands:q.bands.map(()=>0)}))});
+function step(dt){ // in small steps, so the stiff springs stay steady
+  let live=false;const n=Math.max(1,Math.ceil(dt/.008)),h=dt/n;
+  for(let s=0;s<n;s++)for(let i=0;i<NV;i++){V[i]+=(SK[i]*(G[i]-X[i])-SC[i]*V[i])*h;X[i]+=V[i]*h}
+  for(let i=0;i<NV;i++){if(Math.abs(G[i]-X[i])>TOL[i]||Math.abs(V[i])>TOL[i]*25)live=true;else{X[i]=G[i];V[i]=0}}
+  return live}
+// a shove: the blade and its facets take the hit together
+function kick(i,v){const o=i*CW,h=Math.max(1,G[o+2]);V[o+2]+=v;for(let j=0;j<12;j++)V[o+14+j]+=v*Math.min(1,G[o+14+j]/h)}
+function retarget(){
+  still();const old=goal,g=goal=aim();crew();
+  if(!old){pack(zero(g),X);V.fill(0)}
+  if(cur&&g.who!==glTo&&isFinite(cur.fl.x+cur.fl.y)){glFrom=[cur.fl.x,cur.fl.y];X[SB+7]=0;V[SB+7]=0}glTo=g.who;
+  pack(g,G);
+  for(let c=0;c<MAX;c++){const o=c*CW,nb=g.cols[c].bands.length,ob=old?old.cols[c].bands.length:0;
+    for(let j=ob;j<nb;j++){X[o+14+j]=Math.min(X[o+2],G[o+14+j]);V[o+14+j]=0}         // a new facet starts from where the blade already is
+    if(G[o+5]>0&&X[o+5]<X[o+2]){X[o+5]=X[o+2];V[o+5]=0}}                              // and lost glass is left where the blade stood
+  if(X[SB+16]<.01){X[SB+14]=G[SB+14];X[SB+15]=G[SB+15]}
+  if(calm.matches){X.set(G);V.fill(0)}
+  wake()}
+const snap=()=>{retarget();X.set(G);V.fill(0)};
+// The light stays alive for a few seconds after a touch, then holds still to save the battery
+const LIVE=9000,cues=[];let last=0,seen=0;
+function wake(){last=performance.now();if(!raf){seen=last;raf=requestAnimationFrame(tick)}}
+function after(ms,fn){if(calm.matches)return fn();cues.push({at:performance.now()+ms,fn});cues.sort((a,b)=>a.at-b.at);wake()}
+function tick(now){
+  const dt=Math.max(0,Math.min(.05,(now-seen)/1000));seen=now;
+  if(!goal){raf=0;return}
+  if(calm.matches){cues.length=0;film=null;X.set(G);V.fill(0);cur=unpack(X,goal);lightUp(cur,now+1e5);follow(cur);raf=0;return}
+  while(cues.length&&cues[0].at<=now)cues.shift().fn();
+  if(todo&&now>=due)apply();
+  let busy=cues.length>0||!!todo;
+  if(film){const f=film,ms=now-f.t0;cur=f.at(ms);busy=true;
+    if(film===f&&ms>=f.dur){film=null;pack(cur,X);V.fill(0);glTo=goal.who;if(f.end)f.end()}}
+  else{busy=step(dt)||busy;cur=unpack(X,goal)}
+  const idle=now-last,life=Math.max(0,Math.min(1,(LIVE-idle)/2500));fx.T+=dt*life;
+  lightUp(cur,now);follow(cur);raf=busy||film||(gl&&idle<LIVE)?requestAnimationFrame(tick):0}
+addEventListener('pointerdown',e=>{if(calm.matches)return;const now=performance.now();fx.tap=[e.clientX,e.clientY,now];if(film&&film.skip&&now-film.t0>250)film.skip(now);wake()},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+
+/* The page rides the same springs as the light, so type and light never come apart */
+let riders=[],colEls=[],padEl=null,colSig='';
+function still(){for(const r of riders){r.el.style.transform='';r.t=''}stage.style.transform=''} // back to where layout has it, so it can be measured
+function crew(){ // everything under the light's baseline travels with it
+  const a=app.getBoundingClientRect(),b=goal.base;
+  riders=[hd,...$('body').children,...$('foot').querySelectorAll('.hint')].filter(e=>!e.hidden&&!e.classList.contains('sr')).map(el=>{const r=el.getBoundingClientRect();return{el,x:r.left-a.left,y:r.top-a.top,b}});
+  for(const g of gone.children)if(g._b!=null)riders.push({el:g,x:g._x,y:g._y,b:g._b,ghost:1});
+  colEls=$('es')?[...$('es').querySelectorAll('col')].slice(1):[];padEl=$('foot').querySelector('.pad');colSig=''}
+function follow(s){
+  const g=goal;if(!g)return;const z=gl?s.z:1,zz=Math.abs(z-1)>.0006,ox=s.fl.x,top=g.base-g.stage;
+  for(const r of riders){const d=s.base-r.b;let t=Math.abs(d)>.02?`translateY(${d.toFixed(2)}px)`:'';
+    if(zz&&!r.ghost){r.el.style.transformOrigin=`${(ox-r.x).toFixed(1)}px ${(r.b-r.y).toFixed(1)}px`;t+=` scale(${z.toFixed(4)})`}
+    if(r.t!==t){r.t=t;r.el.style.transform=t}}                                        // only touch the page when something has moved
+  // the keypad is uncovered as the page lifts off it. A mask hides without blocking touch, so every key works from the first frame
+  if(padEl){const up=s.base-g.base,m=up>1?`linear-gradient(transparent ${(up-8).toFixed(1)}px,#000 ${(up+8).toFixed(1)}px)`:'';if(padEl._m!==m){padEl._m=m;padEl.style.webkitMaskImage=m;padEl.style.maskImage=m}}
+  if(!line.hidden)line.style.transform=`translateY(${(s.base-s.tall-top).toFixed(2)}px)`;
+  if(zz){stage.style.transformOrigin=`${ox.toFixed(1)}px ${(s.base-top).toFixed(1)}px`;stage.style.transform=`scale(${z.toFixed(4)})`}else if(stage.style.transform)stage.style.transform='';
+  if(S.screen!=='sheet'&&S.screen!=='entry'||hd.hidden)return;
+  const n=Math.min(s.n,hd.children.length),len=hd._len||2,ws=[],fs=[];
+  for(let i=0;i<n;i++){const q=s.cols[i],w=Math.max(8,q.x1-q.x0);ws.push(w.toFixed(2)+'px');fs.push(sizeOf(w,q.f,s.cap,len).toFixed(1)+'px')}
+  const sig=ws.join(' ')+'|'+fs.join(' ');if(sig===colSig)return;colSig=sig;
+  for(let i=0;i<n;i++){hd.children[i].lastChild.style.fontSize=fs[i];if(colEls[i])colEls[i].style.width=ws[i]}
+  hd.style.gridTemplateColumns=ws.join(' ')}
+
+/* One continuous shot. A screen never cuts to the next: what is leaving stays a moment and goes, what is arriving comes in */
+const EASE='cubic-bezier(.2,.8,.2,1)',BACK='cubic-bezier(.3,1.5,.5,1)';
+function leave(dir){
+  const a=app.getBoundingClientRect(),css=app.style.cssText;
+  for(const id of['head','body','foot'])for(const k of[...$(id).children]){
+    if(k.classList.contains('sr')||k.classList.contains('main')||k.hidden)continue;
+    const r=k.getBoundingClientRect();if(!r.height)continue;
+    const g=k.cloneNode(true),pad=k.classList.contains('pad'),ride=id==='body'||k.classList.contains('hint');
+    g.removeAttribute('id');g.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+    g.style.cssText+=`;${css};left:${(r.left-a.left).toFixed(1)}px;top:${(r.top-a.top).toFixed(1)}px;width:${r.width.toFixed(1)}px;height:${r.height.toFixed(1)}px;transform:none;animation:none`;
+    gone.appendChild(g);g.scrollTop=k.scrollTop;
+    if(ride){g._x=r.left-a.left;g._y=r.top-a.top;g._b=cur.base}
+    g.animate(pad?[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(44px)'}]:id==='head'?[{opacity:1,transform:'none'},{opacity:0,transform:dir?`scale(${dir>0?1.08:.93})`:'translateY(-10px)'}]:[{opacity:1},{opacity:0}],
+      {duration:pad?150:id==='body'?130:170,easing:'ease-in',fill:'forwards'}).onfinish=()=>g.remove()}}
+function enter(dir,delay){
+  const A=(el,frames,ms,d=0,easing=EASE)=>el.animate(frames,{duration:ms,delay:delay+d,easing,fill:'backwards'});
+  for(const el of $('head').children)A(el,[{opacity:0,transform:dir?`scale(${dir>0?.93:1.07})`:'translateY(10px)'},{opacity:1,transform:'none'}],280,70);
+  for(const el of $('body').children)if(!el.classList.contains('sr'))A(el,[{opacity:0},{opacity:1}],230,dir<0?90:40);
+  for(const el of $('foot').children){
+    if(el.classList.contains('pad')){A(el,[{opacity:.3},{opacity:1}],140); // the keys never move, so a fast thumb cannot miss: the page lifts off them, and only what is on them rises
+      el.querySelectorAll('.key>*').forEach(k=>A(k,[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],320,(3-k.parentNode.style.getPropertyValue('--r'))*32,BACK))}
+    else if(el.classList.contains('main')){if(delay)A(el,[{opacity:0},{opacity:1}],320)}
+    else A(el,[{opacity:0},{opacity:1}],240,60)}}
+
+/* Totals stay on the page for the whole game, so a number can roll to its new value like a counter */
+function totals(order,t,now){
+  const play=S.screen==='sheet'||S.screen==='entry',sig=order.map(i=>i+' '+name(i)).join('\u0001');
+  if(hd.dataset.sig!==sig){hd.dataset.sig=sig;hd.innerHTML=order.map(i=>`<div style="${tc(i)}"><span>${esc(name(i))}</span><b></b></div>`).join('')}
+  const len=hd._len=Math.max(...t.map(v=>(''+Math.abs(v)).length+(v<0?.8:0)),2);
+  [...hd.children].forEach((d,k)=>{const i=order[k];d.className=i===now?'now':'';roll(d.lastChild,t[i]);if(!play)d.lastChild.style.fontSize=''});
+  hd.hidden=false;
+  if(play)hd.style.setProperty('--hh',(20+Math.max(...seats().map(q=>sizeOf(q.w,q.f,capNow(),len)))*.86).toFixed(1)+'px');
+  else{const ts=totalSize(t,H*.1);hd.style.cssText=`--ts:${ts}px;--hh:${(20+ts*.86).toFixed(1)}px;grid-template-columns:repeat(${order.length},minmax(0,1fr))`}}
+function roll(b,v){
+  const s=num(v),old=b.dataset.v,up=v>=(b._n||0);if(old===s)return;b.dataset.v=s;b._n=v;
+  if(old==null||calm.matches||!cur){b.textContent=s;return}
+  b.innerHTML=[...s].map(c=>`<i><s>${c}</s></i>`).join('');
+  const k=b.children,n=k.length,m=old.length,dy=up?.5:-.5;
+  for(let j=0;j<n;j++){const el=k[n-1-j],oc=old[m-1-j];if(oc===s[n-1-j])continue;
+    el.firstChild.animate([{transform:`translateY(${dy}em)`,opacity:0},{transform:'none',opacity:1}],{duration:360,delay:j*45,easing:BACK,fill:'backwards'});
+    if(oc){const u=document.createElement('u');u.textContent=oc;el.appendChild(u);u.animate([{transform:'none',opacity:1},{transform:`translateY(${-dy}em)`,opacity:0}],{duration:230,delay:j*45,easing:'ease-in',fill:'forwards'}).onfinish=()=>u.remove()}}}
+
+/* Things in transit */
+// a glyph flies from one point to another, centre to centre, in the page's own space
+function fly(text,x0,y0,x1,y1,o={}){
+  if(calm.matches)return;const g=document.createElement('i');g.className='fly';g.textContent=text;g.style.cssText=`${app.style.cssText};font-size:${o.size||42}px;${o.css||''}`;gone.appendChild(g);
+  const c=o.corner?'':' translate(-50%,-50%)',a0=o.a0==null?1:o.a0,cut=o.clip>0;
+  const kf=[{transform:`translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)${c} scale(${o.k0||1})`,opacity:a0},{transform:`translate(${x1.toFixed(1)}px,${y1.toFixed(1)}px)${c} scale(${o.k1||.3})`,opacity:o.a1==null?.2:o.a1}];
+  if(cut){kf[0].clipPath='inset(0 0 0 0)';kf[1].clipPath=`inset(0 ${o.clip.toFixed(1)}px 0 0)`}   // a name too long for its column is trimmed as it arrives
+  if(o.late)kf.splice(1,0,{opacity:a0,offset:o.late});                                             // stay whole for most of the way, then hand over
+  if(o.corner)g.style.transformOrigin='0 0';
+  g.animate(kf,{duration:o.ms||210,delay:o.delay||0,easing:o.ease||'cubic-bezier(.45,0,.9,.6)',fill:'both'}).onfinish=()=>g.remove();return g}
+// where the tip of a player's blade is right now
+const tipOf=i=>cur?[cur.cols[i].x1-5,cur.base-Math.max(6,cur.cols[i].h)]:[0,0];
+
+/* What a keypress changes arrives with its light: the blade and the total wait for the digit to land */
+let todo=0,due=0,lastT=null,mute=0,lock=false;
+function land(ms){if(!ms||calm.matches||!cur)return apply();if(!todo){todo=1;due=performance.now()+ms}wake()}
+function apply(){
+  todo=0;const s=S.screen,play=s==='sheet'||s==='entry',e=s==='entry'?S.entry:null,h0=e?G[e.p*CW+2]:0;
+  if(play)totals(S.players.map((_,i)=>i),sums(rowsNow()),e?e.p:-1);
+  retarget();if(!play||calm.matches)return;
+  const t=sums(rowsNow()),was=lastT,kept=sums(S.rounds);lastT=t.slice();
+  if(!e||!was||was.length!==t.length)return;
+  // a score that takes light away cracks the glass, and the lost light falls
+  t.forEach((v,i)=>{const a=X[i*CW+2],b=G[i*CW+2];if(v<was[i]&&v<kept[i]&&a-b>3){fx.crack={i,h0:a,h1:b,t0:performance.now(),dir:1};tune.crack(i)}});
+  // and a big score is felt by the blades either side
+  const d=G[e.p*CW+2]-h0;
+  if(Math.abs(d)>5)for(let j=0;j<S.players.length;j++){const far=Math.abs(j-e.p);if(far)after(far*48,()=>kick(j,Math.max(-240,Math.min(240,d*2))*.6*Math.pow(.55,far-1)))}}
+/* Screens. Three slots change (head, body, foot). The stage and the row of totals stay for the whole game */
+const tint=i=>`--mid:${HUES[hue(i)][1]};--c:${HUES[hue(i)][0]};--ct:${HUES[hue(i)][1]}`,tc=i=>`--t:${HUES[hue(i)][1]}`;
+const size=()=>S.players.length>6?' crowd':S.players.length>4?' many':'';
+// totals as big as the column allows, so the far side of the table can read them
+const totalSize=(t,cap)=>{const len=Math.max(...t.map(v=>(''+Math.abs(v)).length+(v<0?.8:0)),2);return Math.floor(Math.min(cap,((app.clientWidth-42)/t.length-9)/(.392*len)))};
+const table=(rows,cell)=>{const t=sums(rows);return `<div class="sr">${t.map((v,i)=>`${esc(name(i))}, total ${num(v)}. `).join('')}</div><table><colgroup><col style="width:28px">${t.map(()=>'<col>').join('')}</colgroup><tbody>${rows.map((r,ri)=>`<tr><th scope="row">${ri+1}</th>${S.players.map((_,i)=>`<td>${cell(r[i],ri,i)}</td>`).join('')}</tr>`).join('')}</tbody></table>`};
+const everyone=()=>S.players.map((_,i)=>i);
+
+function setup(){
+  const n=S.players.length;
+  const rh=n<4?62:n<5?56:n<6?50:44;
+  return{head:`<div class="top"><h1>New game</h1><button class="switch snd" id="son" role="switch" aria-checked="${S.sound}" data-do="sound"><span>Sound</span><i></i></button></div><div class="who" style="--rh:${Math.min(rh,Math.max(44,app.clientHeight*.078|0))}px">${S.players.map((p,i)=>`<div class="row" style="${tc(i)}"><input id="p${i}" data-i="${i}" aria-label="Player ${i+1} name" placeholder="Player ${i+1}" value="${esc(p.n)}" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">${n>MIN?`<button class="icon" data-do="remove" data-i="${i}" aria-label="Remove ${esc(name(i))}">${I.x}</button>`:''}</div>`).join('')}${n<MAX?`<button class="add" data-do="add">${I.plus}Add player</button>`:''}</div>`,
+  body:`<div class="goal"><span id="tl">${S.targetOn?'First to':'No target score'}</span>${S.targetOn?`<span class="step"><button data-do="less" aria-label="Lower target">${I.minus}</button><input id="tgt" aria-label="Target score" inputmode="numeric" maxlength="4" value="${S.target}"><button data-do="more" aria-label="Raise target">${I.plus}</button></span>`:''}<button class="switch" id="ton" role="switch" aria-checked="${S.targetOn}" aria-label="Target score" data-do="toggle"><i></i></button></div>`,
+  foot:`<button class="main" data-do="start">Start game</button>`}}
+
+const inHue=i=>`<i style="color:${HUES[hue(i)][1]}">${esc(name(i))}</i>`;
+function sheet(){
+  const n=S.rounds.length,{t,top,win,rest}=standings(),mid=S.entry&&!S.entry.fix;
+  const took=tookLead()>=0;
+  const h=!n?'Ready for round 1':took?`${inHue(win[0])} takes the lead`:win.length===S.players.length?'Everyone is level':win.length>1?list(win.map(inHue))+' are level':`${inHue(win[0])} leads by ${top-t[rest[0]]}`;
+  return{head:`<h1>${h}</h1>`,
+  body:n?`<div class="rounds" id="es">${table(S.rounds,(v,r,i)=>`<button data-do="fix" data-r="${r}" data-i="${i}" aria-label="${esc(name(i))}, round ${r+1}, ${num(v)}. Fix">${num(v)}</button>`)}</div>`:'',
+  foot:`<p class="hint">${n?'Tap a score to fix it.':'Play a round, then add everyone\u2019s score.'}</p><button class="main" data-do="round">${mid?'Continue':'Add'} round ${n+1}</button>`,order:everyone(),t,now:-1}}
+
+const nextGap=e=>{for(let k=1;k<=e.row.length;k++){const i=(e.p+k)%e.row.length;if(i!==e.p&&e.row[i]==null)return i}return -1};
+function entryParts(){
+  const e=S.entry,r=e.fix?e.r:S.rounds.length,rows=rowsNow(),v=e.row[e.p],gap=e.fix?-1:nextGap(e);
+  const show=e.digits||e.neg?(e.neg?'\u2212':'')+e.digits:'';
+  const cell=(x,ri,i)=>{
+    if(ri===r&&i===e.p)return `<em class="on">${show||'<span class="sr">Empty</span>'}</em>`;
+    if(ri===r&&!e.fix&&x!=null)return `<button data-do="jump" data-i="${i}" aria-label="${esc(name(i))}, ${num(x)}. Change">${num(x)}</button>`;
+    return `<em>${x==null?'\u00b7':num(x)}</em>`};
+  let hint='';
+  if(e.fix){const a=sums(S.rounds)[e.p],b=v==null?a:a-e.was+v;
+    hint=v==null?`Was ${num(e.was)}. Type the right score.`:b===a?'Type the right score.':`Was ${num(e.was)}. ${name(e.p)}\u2019s total ${b<a?'drops':'goes up'} from ${num(a)} to ${num(b)}.`}
+  return{h:`<span class="sr">${e.fix?'Fix round':'Round'} ${r+1}, </span>${esc(name(e.p))}`,show,body:table(rows,cell),hint,
+    go:e.fix?'Save change':gap<0?`Save round ${r+1}`:'Next: '+name(gap),off:v==null}}
+function entry(){
+  const p=entryParts(),K=(k,l,a,w)=>`<button class="key" style="--r:${w}" data-do="key" data-k="${k}"${a?` aria-label="${a}"`:''}><span>${l}</span></button>`;
+  return{head:`<div class="up"><h1 id="eh">${p.h}</h1><output id="eo">${p.show}</output></div>`,body:`<div class="rounds" id="es">${p.body}</div>`,
+  foot:`<p class="hint" id="ehint"${S.entry.fix?'':' hidden'}>${esc(p.hint)}</p><div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>K(n,n,'',(n-1)/3|0)).join('')}${K('neg','\u00b1','Plus or minus',3)}${K(0,0,'',3)}${K('del',I.back,'Delete',3)}</div><button class="main" id="ego" data-do="next"${p.off?' disabled':''}>${esc(p.go)}</button>`,
+  order:everyone(),t:sums(rowsNow()),now:S.entry.p}}
+// one keypress, or one player to the next: the page is patched, never rebuilt. ms is how long the light takes to arrive
+function patch(ms,pan){
+  const p=entryParts(),h=$('eh');
+  h.innerHTML=p.h;$('eo').textContent=p.show;fill();$('es').innerHTML=p.body;$('ehint').textContent=p.hint;$('ego').textContent=p.go;$('ego').disabled=p.off;
+  app.style.cssText=tint(S.entry.p);
+  if(ms&&!calm.matches&&cur)$('eo').animate([{transform:'scale(1.16)'},{transform:'none'}],{duration:240,easing:BACK}); // a typed digit lands with a little weight
+  if(pan&&!calm.matches&&cur)h.animate([{opacity:0,transform:`translateX(${pan*22}px)`},{opacity:1,transform:'none'}],{duration:260,easing:EASE});
+  colEls=[...$('es').querySelectorAll('col')].slice(1);colSig='';if(cur)follow(cur);
+  see();land(ms);save()}
+function see(){const b=$('es'),c=b&&b.querySelector('.on');if(!c)return;
+  const q=c.closest('tr'),y=q.offsetTop,h=q.offsetHeight;
+  if(y-16<b.scrollTop)b.scrollTop=y-16;else if(y+h>b.scrollTop+b.clientHeight)b.scrollTop=y+h-b.clientHeight}
+
+function win(){
+  const{t,top,win:w,rest}=standings(),all=w.concat(rest);
+  const next=rest.filter(i=>t[i]===t[rest[0]]);
+  const rank=i=>{const r=t.filter(v=>v>t[i]).length+1;return r+(['th','st','nd','rd'][r]||'th')};
+  return{head:`<div class="won" style="${tc(w[0])}"><h1 id="wn">${esc(list(w.map(name)))}</h1><p>${w.length>1?'tie on':'wins with'} ${num(top)}${rest.length?`, ${top-t[rest[0]]} ahead of ${esc(list(next.map(name)))}`:''}</p></div>`,
+  body:`<ol class="sr">${all.map(i=>`<li>${rank(i)}, ${esc(name(i))}, ${num(t[i])}</li>`).join('')}</ol>`,
+  foot:`<button class="main" data-do="again">Play again</button><button class="quiet" data-do="keep">Keep playing</button>`,order:all,t,now:-1}}
+function fill(){ // names take all the room there is
+  const h=$('wn'),e=$('eh');
+  if(h){h.style.fontSize='100px';h.style.fontSize=Math.max(44,Math.min(H*.27,100*(W-44)/h.offsetWidth))+'px'}
+  if(e){const o=$('eo'),big=parseFloat(getComputedStyle(e.parentNode).fontSize);e.style.fontSize=big+'px';const room=W-54-Math.max(o.offsetWidth,big*.8);if(e.scrollWidth>room)e.style.fontSize=Math.max(30,big*room/e.scrollWidth)+'px'}}
+
+function bar(){
+  const s=S.screen,n=S.rounds.length,play=s==='sheet'||s==='entry',back=s==='entry'||(s==='sheet'&&!n);
+  if(back)$('bback').textContent=s==='entry'&&S.entry.fix?'Cancel':'Back';
+  $('bback').className=back?'':'off';$('bback').disabled=!back;
+  $('bend').className=play?'':'off';$('bend').disabled=!(s==='sheet'&&n);
+  $('bmid').textContent=s==='win'?`${n} round${n>1?'s':''}`:s==='entry'?(S.entry.fix?`Fix round ${S.entry.r+1}`:`Round ${n+1}`):''}
+function draw(focus,o={}){
+  const s=S.screen,move=!!o.shot&&!calm.matches&&!!cur;
+  todo=0;if(move)leave(o.dir||0);
+  app.className=(s==='entry'?'turn':s==='win'?'finale':s)+(s==='setup'?'':size());
+  app.style.cssText=s==='entry'?tint(S.entry.p):s==='win'?tint(standings().win[0]):'';
+  if(!W)fit();bar();
+  const p={setup,sheet,entry,win}[s]();
+  $('head').innerHTML=p.head;$('body').innerHTML=p.body;$('foot').innerHTML=p.foot;
+  line.hidden=!(S.targetOn&&(s==='sheet'||s==='entry'));line.className='line';if(!line.hidden)line.lastChild.textContent=(S.past?'Past ':'First to ')+S.target;
+  if(p.order)totals(p.order,p.t,p.now);else{hd.hidden=true;hd.dataset.sig=''}
+  fill();if(s==='sheet'&&$('es'))$('es').scrollTop=1e6;
+  see();if(focus&&$(focus))$(focus).focus();
+  if(move&&s!=='win')enter(o.dir||0,o.delay||0);
+  if(s==='win')finale(booting||o.quiet);else{retarget();lastT=s==='setup'?null:sums(rowsNow())}
+  save()}
+// between screens the camera moves: in towards whoever is being scored, back out to show everyone
+function go(s,msg,o={}){
+  const dir=s==='entry'?1:S.screen==='entry'&&s==='sheet'?-1:0;cut();S.screen=s;draw(null,Object.assign({shot:true,dir},o));
+  if(dir&&gl&&!calm.matches)V[SB+17]+=1.3*dir;
+  const h=app.querySelector('h1');h.tabIndex=-1;h.style.outline='none';h.focus({preventScroll:true});say.textContent=msg||''}
+/* Sound: light is a frequency, so every colour is also a note. Red is the lowest, violet the highest.
+   Nothing is recorded. Every effect is built here from oscillators and filtered noise, and kept quiet. */
+let ac=null,out=null,hiss=null;const voices=[];
+const keep=v=>{voices.push(v);if(voices.length>300)voices.splice(0,150)};
+function room(a,sec){ // a short, dark tail made from decaying noise
+  const n=a.sampleRate*sec|0,b=a.createBuffer(2,n,a.sampleRate);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);let v=0;for(let i=0;i<n;i++){v=v*.72+(Math.random()*2-1)*.28;d[i]=v*Math.pow(1-i/n,3)}}
+  return b}
+function audio(){
+  if(!S.sound)return null;
+  try{
+    if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;ac=new AC();
+      const tail=ac.createConvolver(),send=ac.createGain();out=ac.createGain();out.gain.value=1.2;tail.buffer=room(ac,1.8);send.gain.value=.3;
+      out.connect(ac.destination);out.connect(send);send.connect(tail);tail.connect(ac.destination);
+      hiss=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=hiss.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+    if(ac.state!=='running'){const r=ac.resume();if(r&&r.catch)r.catch(()=>{})}
+    return ac}catch(e){return null}}
+// phones only let sound start from a touch, so the first touch anywhere wakes it
+const unlock=()=>{if(ac&&ac.state==='running')return;const a=audio();if(!a)return;try{const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,22050);s.connect(a.destination);s.start(0)}catch(e){}};
+for(const ev of['touchend','click','keydown'])addEventListener(ev,unlock,{capture:true,passive:true});
+const PITCH=[4,2,0,16,14,12,9,7]; // semitones above middle C for each colour, in the order of the spectrum
+const freq=(h,oct=0)=>261.63*Math.pow(2,PITCH[h]/12+oct);
+const seat=i=>S.players.length<2?0:-.55+1.1*i/(S.players.length-1); // each player sounds from where their blade stands
+const fade=(g,t,att,vol,len,hold=0)=>{g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+att);g.gain.setTargetAtTime(.0001,t+att+hold,Math.max(.012,len/4.5))};
+const place=(a,node,pan)=>{if(a.createStereoPanner){const p=a.createStereoPanner();p.pan.value=pan;node.connect(p);p.connect(out)}else node.connect(out)};
+// pad: the body of a note. Two detuned saws and a sine an octave below, through a filter that closes, or opens with rise
+function pad(f,{at=0,len=.5,vol=.07,att=.012,hold=0,pan=0,open=5,rise=false,glide=1}={}){
+  const a=audio();if(!a)return;
+  try{const t=a.currentTime+at+.02,g=a.createGain(),lp=a.createBiquadFilter(),hi=Math.min(9000,f*open),lo=Math.max(140,f*1.1),end=att+hold+len;
+    lp.type='lowpass';lp.Q.value=.7;lp.frequency.setValueAtTime(rise?lo:hi,t);lp.frequency.exponentialRampToValueAtTime(rise?hi:lo,t+(rise?att+hold+len*.25:end*.9));
+    fade(g,t,att,vol,len,hold);
+    for(const[w,m,c,v]of[['sawtooth',1,-6,.42],['sawtooth',1,7,.42],['sine',.5,0,.5]]){const o=a.createOscillator(),og=a.createGain();o.type=w;o.frequency.setValueAtTime(f*m,t);
+      if(glide!==1)o.frequency.exponentialRampToValueAtTime(f*m*glide,t+end);o.detune.value=c;og.gain.value=v;o.connect(og);og.connect(lp);o.start(t);o.stop(t+end+.5);keep(o)}
+    lp.connect(g);place(a,g,pan)}catch(e){console.warn('sound',e)}}
+// pip: the smallest sound. A sine that slides into its note
+function pip(f,{at=0,len=.09,vol=.08,pan=0,from=1.5}={}){
+  const a=audio();if(!a)return;
+  try{const t=a.currentTime+at+.02,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(f*from,t);o.frequency.exponentialRampToValueAtTime(f,t+.035);
+    fade(g,t,.004,vol,len);o.connect(g);place(a,g,pan);o.start(t);o.stop(t+len+.4);keep(o)}catch(e){console.warn('sound',e)}}
+// air: filtered noise, for anything that moves
+function air(at,len,vol,f0,f1){
+  const a=audio();if(!a)return;
+  try{const src=a.createBufferSource(),bp=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime+at+.02;src.buffer=hiss;src.loop=true;bp.type='bandpass';bp.Q.value=.9;
+    bp.frequency.setValueAtTime(f0,t);bp.frequency.exponentialRampToValueAtTime(f1,t+len);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+len*.35);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+    src.connect(bp);bp.connect(g);g.connect(out);src.start(t,Math.random());src.stop(t+len+.05);keep(src)}catch(e){console.warn('sound',e)}}
+// when a passage is skipped, what was queued for it goes quiet
+function hush(){if(!ac||!out)return;const t=ac.currentTime;out.gain.cancelScheduledValues(t);out.gain.setTargetAtTime(.0001,t,.02);
+  setTimeout(()=>{for(const v of voices.splice(0))try{v.stop()}catch(e){}out.gain.setTargetAtTime(1.2,ac.currentTime,.02)},90)}
+const fq=(i,oct=0)=>freq(hue(i),oct),byPitch=()=>S.players.map((_,i)=>i).sort((a,b)=>PITCH[hue(a)]-PITCH[hue(b)]);
+const tune={
+  key(i){pip(fq(i,1)*(1+(Math.random()-.5)*.006),{vol:.09,len:.08,pan:seat(i)})},              // a glassy tick in that player's note
+  del(i){pip(fq(i),{vol:.07,len:.08,from:2,pan:seat(i)})},                                      // the same tick, falling
+  sign(i,neg){pip(fq(i,neg?1:0),{vol:.07,len:.07,from:1,pan:seat(i)});pip(fq(i,neg?0:1),{at:.07,vol:.07,len:.09,from:1,pan:seat(i)})},
+  turn(i,at=0){pad(fq(i),{at,len:.5,vol:.07,att:.06,rise:true,open:4,pan:seat(i)})},            // the next colour fades in
+  next(i,j){pip(fq(i,1)*1.5,{vol:.075,len:.1,from:.75,pan:seat(i)});tune.turn(j,.05)},
+  round(){byPitch().forEach((i,k)=>pad(fq(i),{at:k*.075,len:.95,vol:.075,pan:seat(i)}));air(0,.6,.035,700,3600)}, // everyone's note, low to high
+  lead(i,at){pip(fq(i,2),{at,vol:.07,len:.3,pan:seat(i)});pip(fq(i,2)*1.5,{at:at+.1,vol:.05,len:.35,pan:seat(i)});pad(fq(i,1),{at,len:1.2,vol:.06,att:.03,pan:seat(i)})},
+  fixed(i){pip(fq(i,1),{vol:.08,len:.1,pan:seat(i)});pip(fq(i,1)*1.5,{at:.09,vol:.07,len:.14,pan:seat(i)})},
+  start(){byPitch().reverse().forEach((i,k)=>pad(fq(i),{at:k*.05,len:1.3,vol:.055,glide:.5,open:4,pan:seat(i)}));pad(98,{len:1.7,vol:.11,att:.03,glide:.45,open:3});air(0,1.2,.045,3200,180)}, // lights out
+  add(i){pad(fq(i),{len:.65,vol:.075,att:.04,rise:true,pan:seat(i)});pip(fq(i,1),{at:.03,vol:.06,pan:seat(i)})},
+  remove(){pip(196,{from:2.2,vol:.06,len:.11})},
+  toggle(on){pip(on?784:1175,{vol:.06,len:.07,from:1});pip(on?1175:784,{at:.07,vol:.06,len:.1,from:1})},
+  step(up){pip(up?1047:880,{vol:.05,len:.05,from:1.25})},
+  move(){air(0,.18,.03,1400,3000)},
+  beam(){air(0,.42,.04,500,4200)},                                                              // white light on its way to the glass
+  split(i){pad(fq(i),{len:.55,vol:.06,att:.008,open:6,pan:seat(i)});pip(fq(i,1),{vol:.045,len:.12,pan:seat(i)})}, // and each colour it becomes
+  crack(i){const f=fq(i,2);pip(f*1.5,{vol:.05,len:.04,from:1.8,pan:seat(i)});pip(f*2.1,{at:.035,vol:.035,len:.05,from:1.4,pan:seat(i)});air(0,.14,.03,5200,1800)},
+  rise(i){pad(fq(i),{len:.2,vol:.06,att:.4,rise:true,glide:1.5,open:5,pan:seat(i)});air(0,.45,.03,300,2600)}, // a blade pressing on the line
+  snap(i){tune.crack(i);pip(fq(i,2),{vol:.06,len:.3,pan:seat(i)})},
+  flood(){air(0,1.5,.08,240,5200)},
+  beat(i,at){pad(fq(i),{at,len:.5,vol:.085,open:6,pan:seat(i)})},                               // one round of the replay
+  win(i,at){const f=fq(i);[[.5,.07],[1,.085],[1.5,.055],[2,.05],[3,.022]].forEach(([m,v],j)=>pad(f*m,{at:at+j*.04,len:2.4,vol:v,att:.3,hold:.7,rise:true,open:7}));
+    pip(f*4,{at:at+.35,vol:.03,len:.6,from:1});pip(f*6,{at:at+.5,vol:.02,len:.7,from:1})}};
+// did the last round change who is in front?
+function tookLead(){const n=S.rounds.length;if(n<2)return -1;const t=sums(S.rounds),top=Math.max(...t),i=t.indexOf(top),was=sums(S.rounds.slice(0,-1));
+  return t.filter(v=>v===top).length===1&&was[i]<Math.max(...was)?i:-1}
+const cl=v=>Math.max(0,Math.min(1,v)),backOut=r=>{const c=1.7,q=r-1;return 1+(c+1)*q*q*q+c*q*q};
+const finishAll=()=>{if(document.getAnimations)for(let k=0;k<2;k++)for(const a of document.getAnimations())try{a.finish()}catch(e){}};
+// stop a scripted passage where it stands; the springs carry on from there
+function cut(){if(!film)return;film=null;cues.length=0;if(cur){pack(cur,X);V.fill(0)}finishAll()}
+
+/* The start. White light leaves the finger, reaches the glass and splits into one colour for each player.
+   Their names fall into place under their colours. Then the lights go out. A touch anywhere skips it. */
+const RIT=n=>{const IN=300,GAP=Math.min(120,560/n),RISE=320,HOLD=340,OUT=520;return{IN,GAP,RISE,OUT,T2:IN+(n-1)*GAP+RISE+HOLD}};
+function ritual(from,tap){
+  const n=S.players.length,G0=goal,{IN,GAP,RISE,OUT,T2}=RIT(n),t0=performance.now(),a=app.getBoundingClientRect();
+  fx.beam={a:tap,b:[G0.sx+7,G0.base-2],t0,dur:IN/1000,life:(IN+260)/1000,w:2.4,white:1};tune.beam();
+  after(IN,()=>{fx.pulse=performance.now()});
+  // each name leaves the list as its colour appears, and hands over to its label as it lands. The zeros wait for the dark
+  [...hd.children].forEach((d,i)=>{d.firstChild.animate([{opacity:0},{opacity:1}],{delay:IN+i*GAP+250,duration:210,fill:'backwards'});d.lastChild.animate([{opacity:0},{opacity:1}],{delay:T2-60,duration:320,fill:'backwards'})});
+  S.players.forEach((_,i)=>after(IN+i*GAP,()=>{
+    tune.split(i);const f=from[i],lab=hd.children[i]&&hd.children[i].firstChild;if(!f||!lab)return;
+    const rg=document.createRange();rg.selectNodeContents(lab);const r=rg.getBoundingClientRect(),box=lab.getBoundingClientRect(),k=parseFloat(getComputedStyle(lab).fontSize)/f.size*1.12;
+    gx.font=`700 ${f.size}px XC`;const w=gx.measureText(name(i)).width,over=w*k-box.width;
+    fly(name(i),f.x,f.y,(over>0?box.left:r.right-w*k)-a.left,r.top-a.top+(r.height-f.size*k)/2,{corner:1,size:f.size,k1:k,a1:0,late:.6,clip:over>0?over/k:0,ms:460,ease:EASE,css:`color:${HUES[hue(i)][1]};text-shadow:none`})}));
+  after(T2,()=>tune.start());
+  film={t0,dur:T2+OUT,skip(){cut();hush()},
+    at(ms){
+      const out=cl((ms-T2)/OUT),eo=out*out*(3-2*out);let lit=0,last=-1;
+      const cols=G0.cols.map((q,i)=>{if(i>=n)return q;const r=cl((ms-IN-i*GAP)/RISE);if(r>0){lit+=Math.min(1,r*2.5);last=i}
+        const k=(r>0?backOut(r):0)*(1-eo);return Object.assign({},q,{h:mix(q.h,G0.tall*(1-.01*i),k),o:mix(q.o,1.15,Math.min(1,r*4)*(1-eo)),fall:mix(q.fall,.9,k)})});
+      const src=cl(ms/IN),room=[255,232,206]; // every colour at once is white light, so the room stays white while the blades are the colour
+      return Object.assign({},G0,{cols,e:mix(mix(.03,.42,lit/n),G0.e,eo),ghost:mix(.3,G0.ghost,eo),amb:room.map((v,j)=>mix(v,G0.amb[j],eo)),
+        fl:last<0?{x:G0.sx+7,y:G0.base-2,s:src*src*1.3,c:[255,255,255]}:{x:cols[last].x1,y:G0.base-cols[last].h,s:1-eo,c:cols[last].c}})}};
+  wake()}
+
+/* The finish. A blade that reaches the line is held there while the round is typed. Saving the round lets it through:
+   slowly at first, then all at once. The line gives way and the light behind it pours out. */
+function brk(){
+  const t0=performance.now(),xs=unpack(X,goal),s0=unpack(G,goal),ws=standings().win,w0=ws[0],c0=s0.cols[w0],TEN=430,RUSH=560,top=s0.base+50,ly=s0.base-s0.tall;
+  lock=true;todo=0;S.screen='win';save();app.classList.add('hush'); // the game is won from this moment, whatever happens to the page
+  line.style.setProperty('--sx',c0.x1.toFixed(0)+'px');tune.rise(w0);
+  after(TEN,()=>{line.classList.add('snap');fx.crack={i:w0,h0:s0.tall+2,h1:s0.tall-56,t0:performance.now(),dir:-1};fx.bo=[c0.x1,ly];tune.snap(w0)});
+  film={t0,dur:TEN+RUSH,
+    at(ms){
+      const a=cl(ms/TEN),b=cl((ms-TEN)/RUSH),ea=a*a,eb=b*b*b,k=cl(ms/160);
+      const cols=s0.cols.map((q,i)=>{const h=mix(xs.cols[i].h,q.h,k);
+        return ws.includes(i)?Object.assign({},q,{o:q.o+.45*ea+.5*b,h:h+2.5*ea+Math.sin(ms*.085)*1.3*ea*(1-b)+(top-h)*(1-Math.pow(1-b,2.2))}):Object.assign({},q,{h,o:q.o*(1-.6*ea)})});
+      return Object.assign({},s0,{cols,e:s0.e*(1-.35*ea)+.5*b,z:1+.03*ea+.1*eb,burst:b*b,amb:ROOM[hue(w0)],hot:{x:c0.x1,y:ly,s:Math.max(0,1+1.3*ea-3*b)},
+        fl:{x:c0.x1,y:s0.base-cols[w0].h,s:.6+.9*ea,c:c0.c}})},
+    end(){lock=false;go('win','',{shot:false})}};  // the flood is the cut: nothing needs to leave the frame
+  wake()}
+
+/* The winner's name is written by a moving point of light, the way a torch writes on a long exposure.
+   The outlines are the font's own, so what the light draws is exactly what the type then shows. */
+function scribe(h){
+  const node=h.firstChild,text=h.textContent;
+  if(!node||node.nodeType!==3||h.childNodes.length!==1||!document.fonts||!document.fonts.check('700 40px XC'))return null;
+  for(const ch of text)if(ch.trim()&&!GLY[ch])return null;
+  const a=app.getBoundingClientRect(),fs=parseFloat(getComputedStyle(h).fontSize),k=fs/1000,NS='http://www.w3.org/2000/svg';
+  const probe=document.createElement('i');probe.style.cssText='display:inline-block;width:0;height:0';h.appendChild(probe);const by=probe.getBoundingClientRect().bottom-a.top;probe.remove(); // an empty box sits on the baseline
+  const svg=document.createElementNS(NS,'svg'),rg=document.createRange(),ps=[];let off=0,total=0;
+  svg.setAttribute('class','pen');svg.setAttribute('width',W);svg.setAttribute('height',H);svg.style.cssText=h.parentNode.style.cssText;gone.appendChild(svg);
+  for(const ch of text){
+    if(ch.trim()){rg.setStart(h.firstChild,off);rg.setEnd(h.firstChild,off+ch.length);const r=rg.getBoundingClientRect(),x=r.left-a.left,p=document.createElementNS(NS,'path');
+      p.setAttribute('d',GLY[ch]);p.setAttribute('transform',`translate(${x.toFixed(2)} ${by.toFixed(2)}) scale(${k.toFixed(5)} ${(-k).toFixed(5)})`);p.setAttribute('pathLength','1');p.setAttribute('stroke-width',(1.7/k).toFixed(1));
+      p.style.strokeDasharray='1 1';p.style.strokeDashoffset='1';svg.appendChild(p);const L=p.getTotalLength();ps.push({p,x,r:r.right-a.left,L,a:total});total+=L}
+    off+=ch.length}
+  if(!ps.length||!total){svg.remove();return null}
+  const dot=document.createElementNS(NS,'circle');dot.setAttribute('r','3.4');dot.setAttribute('fill','#fff');svg.appendChild(dot);
+  const hx=h.getBoundingClientRect().left-a.left,mask=x=>{const v=x>1e3?'':`linear-gradient(90deg,#000 ${(x-hx-10).toFixed(1)}px,transparent ${(x-hx).toFixed(1)}px)`;h.style.webkitMaskImage=v;h.style.maskImage=v};
+  let done=false,pos={x:ps[0].x,y:by};mask(hx-20);
+  return w=>{
+    if(done)return pos;
+    if(w>=1.25){done=true;svg.remove();mask(1e4);return pos}
+    const d=Math.min(1,w)*total;let edge=hx-20;
+    for(const g of ps){const q=cl((d-g.a)/g.L);g.p.style.strokeDashoffset=(1-q).toFixed(4);
+      if(q>=1){edge=g.r+8;g.p.style.strokeOpacity=Math.max(0,1-(d-g.a-g.L)/(total*.3)).toFixed(3)}   // a finished letter fills, and its outline cools
+      else if(q>0){const pt=g.p.getPointAtLength(q*g.L);pos={x:g.x+pt.x*k,y:by-pt.y*k}}}
+    mask(w>=1?1e4:edge);dot.setAttribute('cx',pos.x.toFixed(1));dot.setAttribute('cy',pos.y.toFixed(1));
+    if(w>=1){dot.style.opacity=0;svg.style.opacity=Math.max(0,1-(w-1)/.25)}
+    return pos}}
+
+/* The ending plays the whole game back: one beat a round, in the colour and the note of whoever was in front */
+function plan(){const nr=S.rounds.length,STEP=nr?Math.max(140,Math.min(380,2200/nr)):0,LEAD=300,HOLD=200,len=[...list(standings().win.map(name))].length;
+  return{LEAD,STEP,HOLD,SORT:900,T2:LEAD+nr*STEP+HOLD,WRITE:Math.max(900,Math.min(1700,650+85*len))}}
+function finale(quiet){
+  retarget();
+  const end=goal,P=plan(),n=S.players.length,R=S.rounds,nr=R.length,now=performance.now(),w0=standings().win[0],h=$('wn');
+  const cum=[S.players.map(()=>0)];R.forEach(r=>cum.push(cum[cum.length-1].map((v,i)=>v+(r[i]||0))));
+  const front=a=>{const m=Math.max(...a);return a.some(v=>v!==m)?a.indexOf(m):-1};
+  const still=calm.matches||!nr||!cur;
+  app.style.setProperty('--at',(still?0:P.T2+P.WRITE*.92)/1000+'s');
+  if(!quiet){if(still)tune.win(w0,0);else{tune.flood();for(let k=0;k<nr;k++){const ld=front(cum[k+1]);if(ld>=0)tune.beat(ld,(P.LEAD+k*P.STEP)/1000)}tune.win(w0,P.T2/1000)}}
+  if(still){film=null;X.set(G);V.fill(0);h.classList.add('in');return wake()}
+  fx.burst=now;fx.bo=null;
+  const M=Math.max(1,...cum.flat()),st=end.stage,gut=28,w=(W-gut-14)/n,grey=[150,146,168];
+  const frame=(k,f)=>{const v=cum[k].map((x,i)=>mix(x,cum[Math.min(nr,k+1)][i],f)),ld=front(v),cols=[];
+    for(let i=0;i<MAX;i++){
+      if(i>=n){cols.push({x0:W,x1:W,h:0,c:grey,c2:grey,o:0,bands:[],fall:0,wait:0,peak:0,shade:0,f:1});continue}
+      const c=rgb(HUES[hue(i)][0]);
+      cols.push({x0:gut+w*i,x1:gut+w*(i+1),h:Math.max(.02,v[i]/M)*st,c,c2:rgb(HUES[nextHue(hue(i))][0]),o:i===ld?1.12:.6,fall:.6,wait:0,peak:0,f:1,
+        bands:cum.slice(1,k+1).map(a=>a[i]).filter(x=>x>0&&x<v[i]).slice(-12).map(x=>x/M*st),shade:v[i]<0?Math.min(24,Math.max(8,-v[i]/M*st)):0})}
+    return{base:end.base,sx:end.sx,tall:end.tall,stage:st,ghost:0,n,who:-1,e:1,cols,cap:end.cap,hot:null,z:1,amb:ld<0?[255,84,20]:ROOM[hue(ld)],
+      fl:ld<0?{x:end.sx,y:end.base,s:0,c:[255,255,255]}:{x:cols[ld].x1,y:end.base-cols[ld].h,s:.9,c:cols[ld].c}}};
+  const lastFrame=frame(nr,0),done=nr+' round'+(nr>1?'s':'');let amb=[255,84,20],fl=null,label='',sort=null,pen=null,tried=false;
+  const say2=t=>{if(t!==label){label=t;$('bmid').textContent=t}};
+  h.style.visibility='hidden';
+  film={t0:now,dur:P.T2+Math.max(P.SORT,P.WRITE*1.3),
+    skip(now){film=null;X.set(G);V.fill(0);glTo=goal.who;cues.length=0;h.style.visibility='';if(pen)pen(2);else if(!tried)h.classList.add('in');say2(done);mute=now+350; // the tap that skips must not also press a button it could not yet see
+     
+      app.style.setProperty('--at','0s');finishAll();hush();if(!quiet)setTimeout(()=>tune.win(w0,0),140)},
+    end(){if(pen)pen(2)},
+    at(ms){
+      if(ms>=P.T2){say2(done);sort=sort||Object.assign({},lastFrame,{amb,fl:fl||lastFrame.fl});const s=blend(sort,end,Math.min(1,(ms-P.T2)/P.SORT));
+        if(!tried){tried=true;h.style.visibility='';pen=scribe(h);if(!pen){h.style.animationDelay='0s';h.classList.add('in')}}
+        if(pen){const q=(ms-P.T2)/P.WRITE,pt=pen(q);if(q<1)s.fl={x:pt.x,y:pt.y,s:1.25,c:end.fl.c}}
+        return s}
+      const u=Math.max(0,(ms-P.LEAD)/P.STEP),k=Math.min(nr-1,Math.floor(u)),f=Math.min(1,u-k),s=frame(k,f*f*(3-2*f));
+      amb=amb.map((x,j)=>mix(x,s.amb[j],.1));s.amb=amb;
+      fl=fl?{x:mix(fl.x,s.fl.x,.3),y:mix(fl.y,s.fl.y,.3),s:mix(fl.s,s.fl.s,.3),c:s.fl.c}:s.fl;s.fl=fl;
+      say2(u>=nr?done:'Round '+(k+1));return s}};
+  wake()}
+/* Actions */
+function open(p){const e=S.entry,v=e.row[p];e.p=p;e.neg=v!=null&&v<0;e.digits=v==null?'':''+Math.abs(v);e.typed=false}
+function key(k){
+  const e=S.entry;
+  if(k==='neg')e.neg=!e.neg;
+  else if(k==='del'){if(e.digits)e.digits=e.digits.slice(0,-1);else e.neg=false}
+  else{ if(!e.typed){if(e.digits)e.neg=false;e.digits=''} // first digit replaces the old score
+    if(e.digits==='0')e.digits='';
+    if(e.digits.length<3)e.digits+=k}
+  e.typed=true;
+  e.row[e.p]=e.digits?(e.neg?-e.digits:+e.digits)||0:null;
+  if(k==='del')tune.del(e.p);else if(k==='neg')tune.sign(e.p,e.neg);else tune.key(e.p);
+  patch(150)}
+function settle(round){ // after any saved score
+  if(!reached())S.past=false;
+  const won=reached()&&!S.past;
+  if(won&&S.screen==='entry'&&S.targetOn&&gl&&cur&&!calm.matches)return brk();
+  if(round&&!won){tune.round();const k=tookLead();if(k>=0)tune.lead(k,S.players.length*.075+.15)}
+  go(won?'win':'sheet');
+  // the round lands: each blade takes its score as its note sounds
+  if(round&&!won){const row=S.rounds[S.rounds.length-1];byPitch().forEach((i,k)=>after(k*75+30,()=>kick(i,Math.max(-200,Math.min(260,40+(row[i]||0)*5)))))}}
+// the typed score leaves the top of the page and goes to its place in the round
+function drop(p,r){ // called before the page changes; what it returns is called once the page has changed, when the place is known
+  const o=$('eo');if(!o||!o.textContent||calm.matches||!cur)return()=>{};
+  const a=app.getBoundingClientRect(),q=o.getBoundingClientRect(),text=o.textContent,fs=parseFloat(getComputedStyle(o).fontSize),k=27/fs,x0=q.left+q.width/2-a.left,y0=q.top+q.height/2-a.top;
+  return()=>{const tr=$('es')&&$('es').querySelectorAll('tr')[r],c=tr&&tr.children[p+1];if(!c)return;const b=c.getBoundingClientRect();
+    fly(text,x0,y0,goal.cols[p].x1-8-q.width*k/2,b.top+b.height/2-a.top,{size:fs,k1:k,a1:0,ms:300,ease:'cubic-bezier(.3,.1,.3,1)'})}}
+function next(){
+  const e=S.entry;if(e.row[e.p]==null)return;if(todo)apply();
+  if(e.fix){S.rounds[e.r][e.p]=e.row[e.p];S.entry=S.held;S.held=null;tune.fixed(e.p);return settle()}
+  const g=nextGap(e);
+  const sent=drop(e.p,S.rounds.length);
+  if(g>=0){tune.next(e.p,g);const d=g>e.p?1:-1;open(g);patch(0,d);sent();say.textContent=name(g)+'\u2019s score'}
+  else{S.rounds.push(e.row);S.entry=null;fx.pulse=performance.now();settle(true);if(S.screen==='sheet')sent()}}
+const clampT=v=>Math.min(9999,Math.max(1,v|0))||75;
+const do_={
+  add(){S.players.push({n:''});draw('p'+(S.players.length-1));tune.add(S.players.length-1)},
+  sound(){S.sound=!S.sound;draw('son');if(S.sound){tune.toggle(true);tune.round()}},
+  remove(b){S.players.splice(+b.dataset.i,1);draw();tune.remove()},
+  toggle(){S.targetOn=!S.targetOn;draw('ton');tune.toggle(S.targetOn)},
+  less(){S.target=clampT(S.target-5);document.getElementById('tgt').value=S.target;save();tune.step(false)},
+  more(){S.target=clampT(S.target+5);document.getElementById('tgt').value=S.target;save();tune.step(true)},
+  start(b){
+    const a=app.getBoundingClientRect(),at=new Map(); // where each name is now, so it can travel to its column
+    S.players.forEach((p,i)=>{const el=$('p'+i);if(el){const r=el.getBoundingClientRect(),fs=parseFloat(getComputedStyle(el).fontSize);at.set(p,{x:r.left-a.left,y:r.top-a.top+(r.height-fs)/2,size:fs})}});
+    for(let i=S.players.length-1;i>=MIN;i--)if(S.players[i].auto&&!S.players[i].n.trim())S.players.splice(i,1);
+    S.players.forEach(p=>delete p.auto);S.rounds=[];S.entry=null;S.past=false;
+    if(calm.matches||!cur){tune.start();return go('sheet')}
+    const q=b.getBoundingClientRect(),tap=performance.now()-fx.tap[2]<700?[fx.tap[0],fx.tap[1]]:[q.left+q.width/2,q.top+q.height/2];
+    go('sheet','',{delay:RIT(S.players.length).T2-80});ritual(S.players.map(p=>at.get(p)),tap)},
+  back(){if(S.screen==='entry')return do_.leave();S.entry=null;tune.move();go('setup')},
+  round(){if(!S.entry||S.entry.fix){S.entry={fix:false,row:S.players.map(()=>null)};open(0)}tune.move();tune.turn(S.entry.p,.06);go('entry')},
+  fix(b){const r=+b.dataset.r,p=+b.dataset.i;S.held=S.entry;S.entry={fix:true,r,was:S.rounds[r][p],row:S.rounds[r].slice()};open(p);tune.move();tune.turn(p,.06);go('entry')},
+  jump(b){const d=+b.dataset.i>S.entry.p?1:-1;if(todo)apply();open(+b.dataset.i);tune.turn(+b.dataset.i);patch(0,d)},
+  key(b){ // every key sends its light, and its digit, up to the blade. Delete brings one back down
+    const q=b.getBoundingClientRect(),a=app.getBoundingClientRect(),e=S.entry,k=b.dataset.k,was=(e.neg?'-':'')+e.digits,x=q.left+q.width/2,y=q.top+q.height/2,[tx,ty]=tipOf(e.p);
+    key(k);fx.beam={a:[x,y],b:null,t0:performance.now(),dur:.2,life:.6,w:1,white:0};
+    if(was===(e.neg?'-':'')+e.digits)return;
+    if(k==='del')fly(was.slice(-1).replace('-','\u2212'),tx,ty,x-a.left,y-a.top,{k0:.3,k1:.9,a0:.9,a1:0,ms:260,ease:'cubic-bezier(.3,.5,.6,1)'});
+    else fly(k==='neg'?(e.neg?'\u2212':'+'):k,x-a.left,y-a.top,tx,ty)},
+  next,
+  leave(){if(S.entry.fix){S.entry=S.held;S.held=null}else if(S.entry.row.every(v=>v==null))S.entry=null;tune.move();go('sheet')},
+  end(){go('win')},
+  keep(){S.past=reached();tune.move();go('sheet')},
+  again(){S.rounds=[];S.entry=null;S.past=false;tune.move();go('setup')}};
+app.addEventListener('click',e=>{if(lock)return;if(performance.now()<mute){mute=0;return}const b=e.target.closest('[data-do]');if(b&&!b.disabled)do_[b.dataset.do](b)});
+app.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.i!=null){S.players[t.dataset.i].n=t.value;save()}
+  else if(t.id==='tgt'){t.value=t.value.replace(/\D/g,'');if(+t.value){S.target=clampT(+t.value);save()}}});
+app.addEventListener('focusout',e=>{if(e.target.id==='tgt')e.target.value=S.target});
+app.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing)return;const t=e.target;
+  if(t.id==='tgt')return t.blur();
+  if(t.tagName!=='INPUT')return;
+  e.preventDefault();const i=+t.dataset.i,last=i===S.players.length-1;
+  if(!last)return document.getElementById('p'+(i+1)).focus();
+  if(!t.value.trim()&&i>=MIN&&S.players[i].auto){S.players.pop();return draw()}
+  if(!t.value.trim()||S.players.length>=MAX)return t.blur();
+  S.players.push({n:'',auto:true});draw('p'+(i+1))});
+document.addEventListener('keydown',e=>{ // a real keyboard works on the score screen too
+  if(lock||S.screen!=='entry'||e.metaKey||e.ctrlKey||e.altKey)return;
+  const tap=k=>{const b=app.querySelector(`#foot [data-k="${k}"]`);b?do_.key(b):key(k)};
+  if(/^\d$/.test(e.key))tap(e.key);else if(e.key==='-')tap('neg');else if(e.key==='Backspace')tap('del');
+  else if(e.key==='Enter'&&!(e.target.closest&&e.target.closest('button:not(.key)')))next();else return;
+  e.preventDefault()});
+
+const refit=()=>{fit();fill();see();if(film||!goal)return;apply();X.set(G);V.fill(0)};
+new ResizeObserver(()=>{if(app.clientWidth!==W||app.clientHeight!==H)refit()}).observe(app);addEventListener('resize',refit);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{fill();if(!film&&goal)apply()});
+
+/* Start: pick up where the last game was left */
+function start(d){
+  let saved=d&&d.players?d:null;
+  if(!saved)try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(valid(saved))S=Object.assign(fresh(),saved);
+  draw(null);booting=false}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>S);
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+}
+</script>
+</body>
+</html>
+
