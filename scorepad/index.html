@@ -858,7 +858,7 @@ function poster(){
     x.fillStyle='rgba(247,244,238,.92)';x.fillText(nm,r,base+19);
     xc(ts);x.fillStyle=HUES[hue(i)][1];x.shadowColor=HUES[hue(i)][0];x.shadowBlur=10*d;x.fillText(num(t[i]),r,base+22+ts*.82);x.shadowBlur=0});
   sf(400,11.5);x.fillStyle='rgba(185,180,196,.92)';x.fillText(`${nr} round${nr===1?'':'s'} \u00b7 ${new Date(S.when||Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}`,w-M,h-20);
-  x.textAlign='left';sf(600,11.5);x.fillStyle='rgba(247,244,238,.8)';x.fillText('Scorepad',M,h-20);
+  x.textAlign='left';sf(600,11.5);x.fillStyle='rgba(247,244,238,.8)';x.fillText('fergo.xyz/scorepad',M,h-20);
   return cv}
 
 /* Sending it. On the open web a phone hands the picture to its share sheet and a computer saves it. Inside Claude the app saves it. */
