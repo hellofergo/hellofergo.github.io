@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <title>Scorepad in light</title>
 <meta name="claude:search" content="A phone scorepad for board games where every player is a colour of light and a musical note. The game starts in the dark. Blades of grainy spectral light fan out from one white-hot point and climb as scores are typed on a keypad, and the room brightens as someone nears the target. The ending replays the whole game in light and sound, and the result can be saved as a picture to share. Also a score keeper, score tracker or score sheet app.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Scorepad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 /* Every player is a wavelength. One light source, bottom left. The scene never cuts, it only moves. */
 @font-face{font-family:XC;src:url(fonts/xc-500.woff2) format("woff2");font-weight:500;font-display:swap}
@@ -19,10 +21,14 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;color-scheme:dark;background:#17151b;color:var(--ink);font:16px/1.4 Sofia,-apple-system,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
-#app{position:relative;height:100%;max-width:430px;margin:0 auto;padding:4px 0 0;display:flex;flex-direction:column;overflow:hidden}
+#app{position:relative;height:100%;max-width:430px;margin:0 auto;padding:calc(4px + env(safe-area-inset-top,0px)) 0 0;display:flex;flex-direction:column;overflow:hidden}
 @media(min-width:600px) and (min-height:900px){#app{height:860px;margin-top:20px}}
 #app>*,.slot>*{position:relative}
-#app>#light{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#app{isolation:isolate}
+#app>#light{z-index:-1;position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+/* Opened from the Home Screen the light runs up behind the clock. Anywhere a bar sits above the page instead, the light fades into that bar's colour */
+@media(display-mode:standalone){html,#app>#light{height:min(100vh,100% + env(safe-area-inset-top,0px))}}
+@media(max-width:599px){#app::before{content:"";position:absolute;z-index:0;left:0;right:0;top:calc(env(safe-area-inset-top,0px)*-9);height:132px;pointer-events:none;background:linear-gradient(#17151b,rgba(23,21,27,.86) 18%,rgba(23,21,27,.58) 42%,rgba(23,21,27,.24) 70%,rgba(23,21,27,0))}}
 @property --c{syntax:'<color>';inherits:true;initial-value:#FF8A2B}
 @property --ct{syntax:'<color>';inherits:true;initial-value:#FF9A4A}
 @property --mid{syntax:'<color>';inherits:true;initial-value:#FFC24A}
@@ -192,7 +198,7 @@ const grain=noise(256,72);
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 let W=0,H=0,D=1,cur=null,goal=null,raf=0,film=null,booting=true;
 function fit(){W=app.clientWidth;H=app.clientHeight;const de=document.documentElement;de.style.setProperty('--u',H/100+'px');de.classList.toggle('short',H<600); // sizes follow the space the app really has: in iOS Safari vh counts the room behind the toolbars
-  const w=innerWidth,h=innerHeight;D=Math.min(2,devicePixelRatio||1,Math.sqrt(1.25e6/(w*h)));cv.width=w*D;cv.height=h*D;glow.width=Math.ceil(W/8);glow.height=Math.ceil(H/8);soft.width=Math.ceil(W/3);soft.height=Math.ceil(H/3)}
+  const w=innerWidth,h=Math.max(innerHeight,H);D=Math.min(2,devicePixelRatio||1,Math.sqrt(1.25e6/(w*h)));cv.width=w*D;cv.height=h*D;glow.width=Math.ceil(W/8);glow.height=Math.ceil(H/8);soft.width=Math.ceil(W/3);soft.height=Math.ceil(H/3)}
 const held=()=>S.screen==='entry'&&S.targetOn&&!S.past; // while a round is being typed, no blade passes the line: it presses against it
 function scale(){const t=Math.max(...sums(held()?S.rounds:rowsNow()));return S.targetOn?Math.max(S.target,t):Math.max(40,t*1.12)}
 // how wide each player's column is. On the score screen the view pushes in: whoever is up gets the room, the others move aside
