@@ -46,7 +46,7 @@ nav button:active{opacity:.6;transition:none}
 nav .off{opacity:0!important;visibility:hidden}
 h1{flex:none;margin:0;padding:0 20px;font:700 44px/1 var(--xc);letter-spacing:-.005em;overflow-wrap:anywhere}
 h1 i{font-style:normal}
-.stage{flex:1 1 0;min-height:clamp(56px,14vh,150px)}
+.stage{flex:1 1 0;min-height:clamp(56px,var(--u,1svh)*14,150px)}
 .main{flex:none;height:68px;padding-bottom:2px;font:700 36px/1 var(--xc);color:#17120c;background:linear-gradient(90deg,#fff,#FFF0B0 22%,var(--mid,#FFC24A) 62%,var(--ct));box-shadow:0 -6px 40px -14px color-mix(in srgb,var(--c) 55%,transparent);transition:opacity .25s}
 .main:active{filter:brightness(1.12) saturate(1.2)}
 .main:disabled{color:rgba(255,255,255,.62);background:rgba(255,255,255,.07);box-shadow:none;filter:none;cursor:default}
@@ -109,13 +109,13 @@ td .on::after{content:"";display:inline-block;width:2px;height:24px;margin-left:
 .hint{flex:none;margin:8px 20px 0;font-size:15px;line-height:20px;color:var(--dim)}
 .crowd .heads div,.crowd td button,.crowd td em{padding-right:5px}.crowd .heads span{font-size:13px}.crowd td{font-size:24px}
 /* Who is up, and what they scored */
-.up{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;height:clamp(64px,12vh,96px);padding:0 20px;font:700 clamp(64px,12.4vh,100px)/.9 var(--xc);letter-spacing:-.015em}
+.up{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;height:clamp(64px,var(--u,1svh)*12,96px);padding:0 20px;font:700 clamp(64px,var(--u,1svh)*12.4,100px)/.9 var(--xc);letter-spacing:-.015em}
 .up h1{padding:0;font:inherit;letter-spacing:inherit;color:var(--ct);text-shadow:0 0 44px var(--c);white-space:nowrap}
 .up output{transform-origin:100% 80%;color:#fff;text-shadow:-.03em 0 0 rgba(255,40,60,.8),.03em 0 0 rgba(40,120,255,.85),0 0 14px var(--c),0 0 60px var(--c)}
 .up output:empty::after{content:"";display:block;width:4px;height:.68em;margin-bottom:.12em;background:#fff;box-shadow:0 0 20px var(--c);animation:blink 1.1s steps(2) infinite}
 /* Keypad: one slab of glass, three panes, lit by whoever's turn it is */
 .pad{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
-.key{position:relative;height:clamp(44px,7.6vh,62px);font:500 42px/1 var(--xc);display:grid;place-items:center;overflow:hidden;background:linear-gradient(90deg,rgba(10,8,14,.5),color-mix(in srgb,var(--c) calc(14% + var(--r)*11%),transparent) 86%,color-mix(in srgb,var(--ct) calc(34% + var(--r)*13%),transparent));text-shadow:0 1px 10px rgba(0,0,0,.45)}
+.key{position:relative;height:clamp(44px,var(--u,1svh)*7.6,62px);font:500 42px/1 var(--xc);display:grid;place-items:center;overflow:hidden;background:linear-gradient(90deg,rgba(10,8,14,.5),color-mix(in srgb,var(--c) calc(14% + var(--r)*11%),transparent) 86%,color-mix(in srgb,var(--ct) calc(34% + var(--r)*13%),transparent));text-shadow:0 1px 10px rgba(0,0,0,.45)}
 .key::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff);opacity:0;transition:opacity .6s}
 .key:active::before{opacity:.75;transition:none}
 .key>*{position:relative;pointer-events:none}
@@ -131,6 +131,15 @@ td .on::after{content:"";display:inline-block;width:2px;height:24px;margin-left:
 .fly{left:0;top:0;font:700 42px/1 var(--xc);color:#fff;white-space:nowrap;will-change:transform,opacity;text-shadow:0 0 12px var(--c),0 0 34px var(--c)}
 .pen{left:0;top:0;overflow:visible;filter:drop-shadow(0 0 3px var(--t)) drop-shadow(0 0 12px var(--t))}
 .pen path{fill:none;stroke:#fff;stroke-linejoin:round;stroke-linecap:round}
+/* Short screens, such as a small phone with both Safari bars showing: give up air before anything you tap */
+.short .turn .stage,.short .turn.stage{min-height:36px;margin-top:0}
+.short .turn .up{height:54px;font-size:56px}
+.short .turn .heads{padding-top:2px;height:calc(2px + var(--hh,72px))}
+.short .turn .rounds{min-height:48px;margin-top:0;padding-top:2px}
+.short .turn .pad{margin-top:4px}
+.short .turn .key{height:clamp(36px,var(--u,1svh)*7.9,44px);font-size:34px}
+.short .turn .main{height:56px;font-size:32px}
+.short .finale .stage{min-height:56px}
 </style>
 <main id="app"><canvas id="light" aria-hidden="true"></canvas><nav><button id="bback" data-do="back"></button><span id="bmid"></span><button id="bend" data-do="end">End game</button><button id="bshare" class="off" data-do="share" disabled>Share</button></nav><div id="head" class="slot"></div><div class="stage" id="stage"><div class="line" id="gl" hidden><i></i><i></i><span></span></div></div><div class="heads" id="hd" aria-hidden="true" hidden></div><div id="body" class="slot"></div><div id="foot" class="slot"></div><div id="gone" aria-hidden="true" inert></div></main>
 <p class="sr" id="say" role="status" style="top:0"></p>
@@ -182,7 +191,8 @@ function noise(size,a){const c=document.createElement('canvas');c.width=c.height
 const grain=noise(256,72);
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 let W=0,H=0,D=1,cur=null,goal=null,raf=0,film=null,booting=true;
-function fit(){W=app.clientWidth;H=app.clientHeight;const w=innerWidth,h=innerHeight;D=Math.min(2,devicePixelRatio||1,Math.sqrt(1.25e6/(w*h)));cv.width=w*D;cv.height=h*D;glow.width=Math.ceil(W/8);glow.height=Math.ceil(H/8);soft.width=Math.ceil(W/3);soft.height=Math.ceil(H/3)}
+function fit(){W=app.clientWidth;H=app.clientHeight;const de=document.documentElement;de.style.setProperty('--u',H/100+'px');de.classList.toggle('short',H<600); // sizes follow the space the app really has: in iOS Safari vh counts the room behind the toolbars
+  const w=innerWidth,h=innerHeight;D=Math.min(2,devicePixelRatio||1,Math.sqrt(1.25e6/(w*h)));cv.width=w*D;cv.height=h*D;glow.width=Math.ceil(W/8);glow.height=Math.ceil(H/8);soft.width=Math.ceil(W/3);soft.height=Math.ceil(H/3)}
 const held=()=>S.screen==='entry'&&S.targetOn&&!S.past; // while a round is being typed, no blade passes the line: it presses against it
 function scale(){const t=Math.max(...sums(held()?S.rounds:rowsNow()));return S.targetOn?Math.max(S.target,t):Math.max(40,t*1.12)}
 // how wide each player's column is. On the score screen the view pushes in: whoever is up gets the room, the others move aside
