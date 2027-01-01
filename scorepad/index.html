@@ -67,7 +67,7 @@ h1 i{font-style:normal}
 .snd{gap:10px;font-size:15px;color:var(--dim)}
 .who{flex:0 1 auto;overflow-y:auto;padding:8px 20px 0}
 .row{display:flex;align-items:center;height:var(--rh,44px)}
-.row input{flex:1;height:100%;border:0;background:none;padding:0;outline:0;font:700 calc(var(--rh,44px)*.98)/var(--rh,44px) var(--xc);color:var(--t);caret-color:#fff}
+.row input{flex:1;height:100%;border:0;background:none;padding:0;margin:0 0 0 -.12em;text-indent:.12em;outline:0;font:700 calc(var(--rh,44px)*.98)/var(--rh,44px) var(--xc);color:var(--t);caret-color:#fff}
 .row input::placeholder{color:var(--t);opacity:.62}
 .row input{text-shadow:0 0 34px color-mix(in srgb,var(--t) 45%,transparent)}.row:focus-within input{text-shadow:0 0 12px var(--t),0 0 46px var(--t)}
 .icon{width:44px;height:44px;margin-right:-13px;display:grid;place-items:center;color:var(--dim)}
@@ -131,7 +131,7 @@ td .on::after{content:"";display:inline-block;width:2px;height:24px;margin-left:
 /* Winner */
 .won{flex:none;padding:0 20px}
 .won h1.in{animation:arrive .9s var(--at,.55s) backwards}
-.won h1{display:inline-block;padding:0 .06em .06em 0;margin-bottom:-.02em;line-height:.84;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#fff 4%,#FFF0A8 20%,#FFB02E 38%,var(--ct) 64%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 26px color-mix(in srgb,var(--c) 60%,transparent))}
+.won h1{display:inline-block;padding:0 .06em .22em .12em;margin:0 0 -.18em -.12em;line-height:.84;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#fff 4%,#FFF0A8 20%,#FFB02E 38%,var(--ct) 64%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 26px color-mix(in srgb,var(--c) 60%,transparent))}
 .won p{margin:8px 0 0;font-size:19px;font-weight:600;color:var(--ink);animation:arrive .7s var(--at,.55s) backwards}
 @keyframes arrive{from{opacity:0;transform:translateY(14px);visibility:hidden}}
 .finale .heads,.finale .main,.finale .quiet,.finale #bshare{animation:arrive .7s calc(var(--at,.55s) + .45s) backwards}
@@ -594,7 +594,7 @@ function win(){
   foot:`<button class="main" data-do="again">Play again</button><button class="quiet" data-do="keep">Keep playing</button>`,order:all,t,now:-1}}
 function fill(){ // names take all the room there is
   const h=$('wn'),e=$('eh');
-  if(h){h.style.fontSize='100px';h.style.fontSize=Math.max(44,Math.min(H*.27,100*(W-44)/h.offsetWidth))+'px'}
+  if(h){h.style.fontSize='100px';h.style.fontSize=Math.max(44,Math.min(H*.27,100*(W-44)/(h.offsetWidth-12)))+'px'}
   if(e){const o=$('eo'),big=parseFloat(getComputedStyle(e.parentNode).fontSize);e.style.fontSize=big+'px';const room=W-54-Math.max(o.offsetWidth,big*.8);if(e.scrollWidth>room)e.style.fontSize=Math.max(30,big*room/e.scrollWidth)+'px'}}
 
 function bar(){
@@ -942,7 +942,7 @@ const do_={
   more(){S.target=clampT(S.target+5);document.getElementById('tgt').value=S.target;save();tune.step(true)},
   start(b){
     const a=app.getBoundingClientRect(),at=new Map(); // where each name is now, so it can travel to its column
-    S.players.forEach((p,i)=>{const el=$('p'+i);if(el){const r=el.getBoundingClientRect(),fs=parseFloat(getComputedStyle(el).fontSize);at.set(p,{x:r.left-a.left,y:r.top-a.top+(r.height-fs)/2,size:fs})}});
+    S.players.forEach((p,i)=>{const el=$('p'+i);if(el){const r=el.getBoundingClientRect(),fs=parseFloat(getComputedStyle(el).fontSize);at.set(p,{x:r.left-a.left+fs*.12,y:r.top-a.top+(r.height-fs)/2,size:fs})}});
     for(let i=S.players.length-1;i>=MIN;i--)if(S.players[i].auto&&!S.players[i].n.trim())S.players.splice(i,1);
     S.players.forEach(p=>delete p.auto);S.rounds=[];S.entry=null;S.past=false;
     if(calm.matches||!cur){tune.start();return go('sheet')}
