@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Scorepad in light</title>
-<meta name="claude:search" content="A phone scorepad for board games where every player is a colour of light and a musical note. The game starts in the dark. Blades of grainy spectral light fan out from one white-hot point and climb as scores are typed on a keypad, and the room brightens as someone nears the target. The ending replays the whole game in light and sound. Also a score keeper, score tracker or score sheet app.">
+<meta name="claude:search" content="A phone scorepad for board games where every player is a colour of light and a musical note. The game starts in the dark. Blades of grainy spectral light fan out from one white-hot point and climb as scores are typed on a keypad, and the room brightens as someone nears the target. The ending replays the whole game in light and sound, and the result can be saved as a picture to share. Also a score keeper, score tracker or score sheet app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -37,10 +37,12 @@ button{border:0;background:none;padding:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 svg{fill:currentColor;display:block}
 .sr{margin:0;position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-nav{height:44px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;color:var(--dim);padding:0 20px}
+nav{z-index:3;height:44px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;color:var(--dim);padding:0 20px}
 nav button{height:44px;font-weight:600;color:var(--ink);justify-self:start;transition:opacity .2s,visibility .2s}
-nav #bend{justify-self:end}
+nav #bend,nav #bshare{grid-area:1/3;justify-self:end}
+nav #bshare{padding-left:16px}
 nav button:disabled{opacity:.35;cursor:default}
+nav button:active{opacity:.6;transition:none}
 nav .off{opacity:0!important;visibility:hidden}
 h1{flex:none;margin:0;padding:0 20px;font:700 44px/1 var(--xc);letter-spacing:-.005em;overflow-wrap:anywhere}
 h1 i{font-style:normal}
@@ -123,14 +125,14 @@ td .on::after{content:"";display:inline-block;width:2px;height:24px;margin-left:
 .won h1{display:inline-block;padding:0 .06em .06em 0;margin-bottom:-.02em;line-height:.84;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#fff 4%,#FFF0A8 20%,#FFB02E 38%,var(--ct) 64%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 26px color-mix(in srgb,var(--c) 60%,transparent))}
 .won p{margin:8px 0 0;font-size:19px;font-weight:600;color:var(--ink);animation:arrive .7s var(--at,.55s) backwards}
 @keyframes arrive{from{opacity:0;transform:translateY(14px);visibility:hidden}}
-.finale .heads,.finale .main,.finale .quiet{animation:arrive .7s calc(var(--at,.55s) + .45s) backwards}
+.finale .heads,.finale .main,.finale .quiet,.finale #bshare{animation:arrive .7s calc(var(--at,.55s) + .45s) backwards}
 .finale .stage{min-height:120px}
 /* Things in transit: a digit on its way up the beam, a name on its way to its column, the pen that writes the winner */
 .fly{left:0;top:0;font:700 42px/1 var(--xc);color:#fff;white-space:nowrap;will-change:transform,opacity;text-shadow:0 0 12px var(--c),0 0 34px var(--c)}
 .pen{left:0;top:0;overflow:visible;filter:drop-shadow(0 0 3px var(--t)) drop-shadow(0 0 12px var(--t))}
 .pen path{fill:none;stroke:#fff;stroke-linejoin:round;stroke-linecap:round}
 </style>
-<main id="app"><canvas id="light" aria-hidden="true"></canvas><nav><button id="bback" data-do="back"></button><span id="bmid"></span><button id="bend" data-do="end">End game</button></nav><div id="head" class="slot"></div><div class="stage" id="stage"><div class="line" id="gl" hidden><i></i><i></i><span></span></div></div><div class="heads" id="hd" aria-hidden="true" hidden></div><div id="body" class="slot"></div><div id="foot" class="slot"></div><div id="gone" aria-hidden="true" inert></div></main>
+<main id="app"><canvas id="light" aria-hidden="true"></canvas><nav><button id="bback" data-do="back"></button><span id="bmid"></span><button id="bend" data-do="end">End game</button><button id="bshare" class="off" data-do="share" disabled>Share</button></nav><div id="head" class="slot"></div><div class="stage" id="stage"><div class="line" id="gl" hidden><i></i><i></i><span></span></div></div><div class="heads" id="hd" aria-hidden="true" hidden></div><div id="body" class="slot"></div><div id="foot" class="slot"></div><div id="gone" aria-hidden="true" inert></div></main>
 <p class="sr" id="say" role="status" style="top:0"></p>
 <script>
 {
@@ -579,7 +581,7 @@ function bar(){
   const s=S.screen,n=S.rounds.length,play=s==='sheet'||s==='entry',back=s==='entry'||(s==='sheet'&&!n);
   if(back)$('bback').textContent=s==='entry'&&S.entry.fix?'Cancel':'Back';
   $('bback').className=back?'':'off';$('bback').disabled=!back;
-  $('bend').className=play?'':'off';$('bend').disabled=!(s==='sheet'&&n);
+  $('bend').className=play?'':'off';$('bend').disabled=!(s==='sheet'&&n);shareBtn();
   $('bmid').textContent=s==='win'?`${n} round${n>1?'s':''}`:s==='entry'?(S.entry.fix?`Fix round ${S.entry.r+1}`:`Round ${n+1}`):''}
 function draw(focus,o={}){
   const s=S.screen,move=!!o.shot&&!calm.matches&&!!cur;
@@ -594,7 +596,7 @@ function draw(focus,o={}){
   fill();if(s==='sheet'&&$('es'))$('es').scrollTop=1e6;
   see();if(focus&&$(focus))$(focus).focus();
   if(move&&s!=='win')enter(o.dir||0,o.delay||0);
-  if(s==='win')finale(booting||o.quiet);else{retarget();lastT=s==='setup'?null:sums(rowsNow())}
+  if(s==='win'){if(!booting||!S.when)S.when=Date.now();warm();finale(booting||o.quiet)}else{retarget();lastT=s==='setup'?null:sums(rowsNow())}
   save()}
 // between screens the camera moves: in towards whoever is being scored, back out to show everyone
 function go(s,msg,o={}){
@@ -795,6 +797,83 @@ function finale(quiet){
       fl=fl?{x:mix(fl.x,s.fl.x,.3),y:mix(fl.y,s.fl.y,.3),s:mix(fl.s,s.fl.s,.3),c:s.fl.c}:s.fl;s.fl=fl;
       say2(u>=nr?done:'Round '+(k+1));return s}};
   wake()}
+/* The picture of the result, to share: the winner's name over the final light, 1080 by 1350. The same shader draws it. */
+function glare(s,x,w,h,d){ // one frame of the light, drawn into x. False if this device cannot
+  const c=document.createElement('canvas');c.width=w*d;c.height=h*d;let g=null;
+  try{
+    g=c.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});if(!g)return false;
+    const mk=(t,src)=>{const q=g.createShader(t);g.shaderSource(q,src);g.compileShader(q);return q},p=g.createProgram(),U=n=>g.getUniformLocation(p,n);
+    g.attachShader(p,mk(g.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}'));g.attachShader(p,mk(g.FRAGMENT_SHADER,FRAG));g.linkProgram(p);
+    if(!g.getProgramParameter(p,g.LINK_STATUS))return false;g.useProgram(p);
+    const a=new Float32Array(32),b=new Float32Array(32),c1=new Float32Array(24),c2=new Float32Array(24),bd=new Float32Array(96);
+    for(let i=0;i<MAX;i++){const q=s.cols[i];if(!q){a.set([w,w,0,0],i*4);continue}a.set([q.x0,q.x1,q.h,q.o],i*4);b.set([q.fall,q.bands.length,0,q.shade],i*4);for(let j=0;j<3;j++){c1[i*3+j]=q.c[j]/255;c2[i*3+j]=q.c2[j]/255}q.bands.forEach((v,j)=>{bd[i*12+j]=v})}
+    g.viewport(0,0,w*d,h*d);g.uniform2f(U('uR'),w*d,h*d);g.uniform2f(U('uO'),0,0);g.uniform1f(U('uD'),d);g.uniform1f(U('uT'),7.3);g.uniform1f(U('uSeed'),3);
+    g.uniform1f(U('uBase'),s.base);g.uniform1f(U('uSx'),s.sx);g.uniform1f(U('uTall'),100);g.uniform1f(U('uGhost'),0);g.uniform1f(U('uH'),s.H);g.uniform1i(U('uN'),s.cols.length);
+    g.uniform1f(U('uBurst'),0);g.uniform2f(U('uBo'),s.sx,s.base);g.uniform2f(U('uPulse'),0,0);g.uniform4f(U('uTap'),0,0,9,0);g.uniform1f(U('uE'),s.e);
+    g.uniform4f(U('uFl'),s.fl[0],s.fl[1],s.fl[2],0);g.uniform3f(U('uFlC'),s.flc[0]/255,s.flc[1]/255,s.flc[2]/255);g.uniform4f(U('uBm'),0,0,9,0);g.uniform4f(U('uBt'),0,0,1,0);
+    g.uniform3f(U('uCam'),s.fl[0],s.base,1);g.uniform4f(U('uHot'),0,0,0,0);g.uniform4f(U('uCr'),0,0,0,9);g.uniform1f(U('uCd'),1);
+    g.uniform3f(U('uAmb'),s.amb[0]/255,s.amb[1]/255,s.amb[2]/255);g.uniform3fv(U('uC'),c1);g.uniform3fv(U('uK'),c2);g.uniform4fv(U('uA'),a);g.uniform4fv(U('uB'),b);g.uniform4fv(U('uBand'),bd);
+    g.drawArrays(g.TRIANGLES,0,3);g.finish();if(g.isContextLost())return false;
+    x.drawImage(c,0,0,w,h);return true}
+  catch(e){return false}
+  finally{const l=g&&g.getExtension('WEBGL_lose_context');if(l)l.loseContext();c.width=c.height=1}} // the picture is made once: give the memory back
+function dull(s,x,w,h){ // without WebGL: flat panes in the same colours
+  const bg=x.createRadialGradient(s.sx,s.base,0,s.sx,s.base,h);bg.addColorStop(0,ra(s.amb.map(v=>v*.42+22),1));bg.addColorStop(1,'#1b1922');x.fillStyle=bg;x.fillRect(0,0,w,h);
+  x.globalCompositeOperation='screen';
+  for(const q of s.cols){
+    const g=x.createLinearGradient(s.sx,0,q.x1,0),k=Math.max(.2,(q.x0-s.sx)/(q.x1-s.sx));
+    g.addColorStop(0,ra([255,255,255],q.o));g.addColorStop(k*.45,ra([255,190,62],.5*q.o));g.addColorStop(k,ra(q.c.map(v=>v*.62),.25*q.o));g.addColorStop(1,ra(q.c,.95*q.o));
+    x.fillStyle=g;x.beginPath();x.moveTo(s.sx,s.base);x.lineTo(q.x1,s.base-q.h);x.lineTo(q.x1,s.base);x.fill();
+    const f=x.createLinearGradient(0,s.base,0,h);f.addColorStop(0,ra(q.c,.26*q.o));f.addColorStop(1,ra(q.c,.04));x.fillStyle=f;x.fillRect(q.x0,s.base,q.x1-q.x0,h-s.base)}
+  x.globalCompositeOperation='overlay';x.save();x.scale(1/3,1/3);x.fillStyle=x.createPattern(grain,'repeat');x.fillRect(0,0,w*3,h*3);x.restore();x.globalCompositeOperation='source-over'}
+function poster(){
+  const w=360,h=450,d=3,M=28,{t,top,win,rest}=standings(),order=win.concat(rest),n=order.length,nr=S.rounds.length,who=list(win.map(name)),hw=HUES[hue(win[0])];
+  const cv=document.createElement('canvas');cv.width=w*d;cv.height=h*d;const x=cv.getContext('2d');x.scale(d,d);
+  const xc=px=>{x.font=`700 ${px}px XC,"Arial Narrow",sans-serif`},sf=(wt,px)=>{x.font=`${wt} ${px}px Sofia,-apple-system,sans-serif`};
+  const ink=()=>{const m=x.measureText(who);return[m.actualBoundingBoxLeft,m.actualBoundingBoxLeft+m.actualBoundingBoxRight,m.actualBoundingBoxDescent]};
+  // the name takes the width. The light takes the room that is left under it
+  let px=168;xc(px);let[left,wide,drop]=ink();if(wide>w-2*M){px*=(w-2*M)/wide;xc(px);[left,wide,drop]=ink()}
+  const nx=M+left,ny=40+px*.655,base=344,st=base-ny-Math.max(drop,px*.06)-10,gut=26,cw=(w-gut-20)/n,run=i=>{let c=0;return S.rounds.map(r=>c+=r[i]||0)};
+  const cols=order.map((i,k)=>({x0:gut+cw*k,x1:gut+cw*(k+1),h:Math.max(.02,t[i]/Math.max(1,top))*st,o:1-.5*Math.max(0,k-1)/Math.max(1,n-1),c:rgb(HUES[hue(i)][0]),c2:rgb(HUES[nextHue(hue(i))][0]),fall:.6,
+    bands:top>0?run(i).slice(0,-1).filter(v=>v>0&&v<t[i]).slice(-12).map(v=>v/top*st):[],shade:t[i]<0?10:0}));
+  const scene={base,sx:-6,e:1,amb:ROOM[hue(win[0])],cols,fl:[cols[0].x1,base-cols[0].h,1],flc:cols[0].c,H:640};
+  if(!(gl&&glare(scene,x,w,h,d)))dull(scene,x,w,h);
+  const g=x.createLinearGradient(M,0,M+wide,0);g.addColorStop(.04,'#fff');g.addColorStop(.2,'#FFF0A8');g.addColorStop(.38,'#FFB02E');g.addColorStop(.64,hw[1]);g.addColorStop(1,hw[1]);
+  xc(px);x.shadowColor=hw[0];x.shadowBlur=26*d;x.fillStyle=g;x.fillText(who,nx,ny);x.shadowBlur=0;x.fillText(who,nx,ny);
+  // everyone, in finishing order, under their own light
+  const len=Math.max(2,...t.map(v=>(''+Math.abs(v)).length+(v<0?.8:0))),ts=Math.min(46,(cw-9)/(.392*len));x.textAlign='right';
+  order.forEach((i,k)=>{const r=gut+cw*(k+1)-8,room=cw-6;let nm=name(i),np=13;sf(400,np);
+    while(np>8&&x.measureText(nm).width>room){np-=.5;sf(400,np)}
+    if(x.measureText(nm).width>room){while(nm.length>1&&x.measureText(nm+'\u2026').width>room)nm=nm.slice(0,-1);nm=nm.trimEnd()+'\u2026'}
+    x.fillStyle='rgba(247,244,238,.92)';x.fillText(nm,r,base+19);
+    xc(ts);x.fillStyle=HUES[hue(i)][1];x.shadowColor=HUES[hue(i)][0];x.shadowBlur=10*d;x.fillText(num(t[i]),r,base+22+ts*.82);x.shadowBlur=0});
+  sf(400,11.5);x.fillStyle='rgba(185,180,196,.92)';x.fillText(`${nr} round${nr===1?'':'s'} \u00b7 ${new Date(S.when||Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}`,w-M,h-20);
+  x.textAlign='left';sf(600,11.5);x.fillStyle='rgba(247,244,238,.8)';x.fillText('Scorepad',M,h-20);
+  return cv}
+
+/* Sending it. On the open web a phone hands the picture to its share sheet and a computer saves it. Inside Claude the app saves it. */
+const inside=!!(window.claude&&window.claude.use);
+const bySheet=(()=>{try{return !inside&&matchMedia('(pointer:coarse)').matches&&!!navigator.share&&!!navigator.canShare&&navigator.canShare({files:[new File([''],'a.jpg',{type:'image/jpeg'})]})}catch(e){return false}})();
+let saver=null,card=null,warmT=0,sending=false;
+const sendable=()=>!inside||!!saver;
+function shareBtn(){const b=$('bshare'),on=S.screen==='win'&&sendable();b.className=on?'':'off';b.disabled=!on;b.textContent=bySheet?'Share':'Save picture'}
+if(inside)window.claude.use('downloads').then(d=>{saver=d;shareBtn();warm()},()=>{});
+function cardFile(){ // made without waiting, so a tap can hand it straight to the share sheet
+  const sig=JSON.stringify([S.players,S.rounds,S.when]);if(card&&card.sig===sig)return card.file;
+  try{const url=poster().toDataURL('image/jpeg',.92),bin=atob(url.slice(url.indexOf(',')+1)),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const who=list(standings().win.map(name)).replace(/[^\p{L}\p{N}]+/gu,' ').trim().slice(0,40);
+    card={sig,file:new File([u],`Scorepad${who?' - '+who:''}.jpg`,{type:'image/jpeg'})};return card.file}
+  catch(e){return null}}
+// made ahead, so the tap has nothing to wait for: once the ending has played and the screen has been still for a moment
+function warm(){clearTimeout(warmT);let rest=0;warmT=setTimeout(function again(){if(S.screen!=='win'||!sendable())return;if(film||lock)rest=0;else if(++rest>3)return void cardFile();warmT=setTimeout(again,400)},900)}
+function saveFile(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+function send(b){
+  if(sending)return; // one sheet at a time: a second tap must not start a second one
+  const f=cardFile(),no=t=>{b.textContent=t;b.disabled=true},done=()=>{sending=false};if(!f)return no('Can\u2019t make it here');
+  tune.move();
+  if(inside){if(!saver)return;sending=true;saver.save({filename:f.name,data:f}).then(()=>{say.textContent='Picture saved'},e=>{const c=e&&e.code;if(c!=='declined'&&c!=='rate_limited')no('Can\u2019t save here')}).then(done,done);return}
+  if(bySheet){sending=true;navigator.share({files:[f]}).then(()=>{say.textContent='Picture shared'},e=>{if(!e||e.name!=='AbortError')saveFile(f)}).then(done,done);return}
+  saveFile(f);say.textContent='Picture saved'}
 /* Actions */
 function open(p){const e=S.entry,v=e.row[p];e.p=p;e.neg=v!=null&&v<0;e.digits=v==null?'':''+Math.abs(v);e.typed=false}
 function key(k){
@@ -858,6 +937,7 @@ const do_={
   next,
   leave(){if(S.entry.fix){S.entry=S.held;S.held=null}else if(S.entry.row.every(v=>v==null))S.entry=null;tune.move();go('sheet')},
   end(){go('win')},
+  share:send,
   keep(){S.past=reached();tune.move();go('sheet')},
   again(){S.rounds=[];S.entry=null;S.past=false;tune.move();go('setup')}};
 app.addEventListener('click',e=>{if(lock)return;if(performance.now()<mute){mute=0;return}const b=e.target.closest('[data-do]');if(b&&!b.disabled)do_[b.dataset.do](b)});
