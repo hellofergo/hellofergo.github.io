@@ -849,7 +849,9 @@ function poster(){
   const ink=()=>{const m=x.measureText(who);return[m.actualBoundingBoxLeft,m.actualBoundingBoxLeft+m.actualBoundingBoxRight,m.actualBoundingBoxDescent]};
   // the name takes the width. The light takes the room that is left under it
   let px=168;xc(px);let[left,wide,drop]=ink();if(wide>w-2*M){px*=(w-2*M)/wide;xc(px);[left,wide,drop]=ink()}
-  const nx=M+left,ny=40+px*.655,base=344,st=base-ny-Math.max(drop,px*.06)-10,gut=26,cw=(w-gut-20)/n,run=i=>{let c=0;return S.rounds.map(r=>c+=r[i]||0)};
+  // rounds and date sit close under the name, and only drop lower when a letter's tail is in the way
+  const under=s=>{sf(400,14);const sw=x.measureText(s).width+4;xc(px);let k=1;while(k<who.length&&x.measureText(who.slice(0,k)).width<sw)k++;return Math.max(0,x.measureText(who.slice(0,k)).actualBoundingBoxDescent-px*.02)};
+  const nx=M+left,ny=40+px*.655,base=344,sub=`${nr} round${nr===1?'':'s'} \u00b7 ${new Date(S.when||Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}`,sy=ny+under(sub)+21,st=base-Math.max(ny+drop+10,sy+16),gut=26,cw=(w-gut-20)/n,run=i=>{let c=0;return S.rounds.map(r=>c+=r[i]||0)};
   const cols=order.map((i,k)=>({x0:gut+cw*k,x1:gut+cw*(k+1),h:Math.max(.02,t[i]/Math.max(1,top))*st,o:1-.5*Math.max(0,k-1)/Math.max(1,n-1),c:rgb(HUES[hue(i)][0]),c2:rgb(HUES[nextHue(hue(i))][0]),fall:.6,
     bands:top>0?run(i).slice(0,-1).filter(v=>v>0&&v<t[i]).slice(-12).map(v=>v/top*st):[],shade:t[i]<0?10:0}));
   const scene={base,sx:-6,e:1,amb:ROOM[hue(win[0])],cols,fl:[cols[0].x1,base-cols[0].h,1],flc:cols[0].c,H:640};
@@ -863,8 +865,8 @@ function poster(){
     if(x.measureText(nm).width>room){while(nm.length>1&&x.measureText(nm+'\u2026').width>room)nm=nm.slice(0,-1);nm=nm.trimEnd()+'\u2026'}
     x.fillStyle='rgba(247,244,238,.92)';x.fillText(nm,r,base+19);
     xc(ts);x.fillStyle=HUES[hue(i)][1];x.shadowColor=HUES[hue(i)][0];x.shadowBlur=10*d;x.fillText(num(t[i]),r,base+22+ts*.82);x.shadowBlur=0});
-  sf(400,11.5);x.fillStyle='rgba(185,180,196,.92)';x.fillText(`${nr} round${nr===1?'':'s'} \u00b7 ${new Date(S.when||Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}`,w-M,h-20);
-  x.textAlign='left';sf(600,11.5);x.fillStyle='rgba(247,244,238,.8)';x.fillText('fergo.xyz/scorepad',M,h-20);
+  x.textAlign='left';sf(400,14);x.fillStyle='rgba(247,244,238,.92)';x.fillText(sub,M,sy);
+  sf(600,11.5);x.fillStyle='rgba(247,244,238,.8)';x.fillText('fergo.xyz/scorepad',M,h-20);
   return cv}
 
 /* Sending it. On the open web a phone hands the picture to its share sheet and a computer saves it. Inside Claude the app saves it. */
