@@ -17,7 +17,7 @@
 @font-face{font-family:XC;src:url(fonts/xc-700.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:Sofia;src:url(fonts/sans-400.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Sofia;src:url(fonts/sans-600.woff2) format("woff2");font-weight:600;font-display:swap}
-:root{--bg:#211F26;--ink:#F7F4EE;--dim:#B9B4C4;--c:#FF8A2B;--ct:#FF9A4A;--xc:XC,"Arial Narrow",sans-serif;--gut:28px;--end:14px}
+:root{--bg:#211F26;--ink:#F7F4EE;--dim:#B9B4C4;--c:#FF8A2B;--ct:#FF9A4A;--xc:XC,"Arial Narrow",sans-serif;--gut:28px;--end:0px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;color-scheme:dark;background:#17151b;color:var(--ink);font:16px/1.4 Sofia,-apple-system,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
@@ -113,7 +113,10 @@ td .on{color:#fff;font-weight:700;background:linear-gradient(90deg,transparent,c
 td .on::after{content:"";display:inline-block;width:2px;height:24px;margin-left:3px;vertical-align:-3px;background:#fff;animation:blink 1.1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 .hint{flex:none;margin:8px 20px 0;font-size:15px;line-height:20px;color:var(--dim)}
-.crowd .heads div,.crowd td button,.crowd td em{padding-right:5px}.crowd .heads span{font-size:13px}.crowd td{font-size:24px}
+.crowd .heads div,.crowd td button,.crowd td em{padding-right:5px}
+/* The last blade runs to the edge. Its scores stay on the page margin, in line with the button above, while there is room */
+.heads div:last-child,td:last-child button,td:last-child em{padding-right:20px}
+.many .heads div:last-child,.many td:last-child button,.many td:last-child em,.crowd .heads div:last-child,.crowd td:last-child button,.crowd td:last-child em{padding-right:10px}.crowd .heads span{font-size:13px}.crowd td{font-size:24px}
 /* Who is up, and what they scored */
 .up{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;height:clamp(64px,var(--u,1svh)*12,96px);padding:0 20px;font:700 clamp(64px,var(--u,1svh)*12.4,100px)/.9 var(--xc);letter-spacing:-.015em}
 .up h1{padding:0;font:inherit;letter-spacing:inherit;color:var(--ct);text-shadow:0 0 44px var(--c);white-space:nowrap}
@@ -203,13 +206,14 @@ const held=()=>S.screen==='entry'&&S.targetOn&&!S.past; // while a round is bein
 function scale(){const t=Math.max(...sums(held()?S.rounds:rowsNow()));return S.targetOn?Math.max(S.target,t):Math.max(40,t*1.12)}
 // how wide each player's column is. On the score screen the view pushes in: whoever is up gets the room, the others move aside
 function seats(){
-  const n=S.players.length,room=W-42,e=S.screen==='entry'&&!!S.entry,F=n<3?1.4:n<6?1.6:n<7?1.4:1.25,wt=S.players.map((_,i)=>e&&i===S.entry.p?F:1),sum=wt.reduce((a,b)=>a+b,0);
+  const n=S.players.length,room=W-28,e=S.screen==='entry'&&!!S.entry,F=n<3?1.4:n<6?1.6:n<7?1.4:1.25,wt=S.players.map((_,i)=>e&&i===S.entry.p?F:1),sum=wt.reduce((a,b)=>a+b,0);
   return wt.map((v,i)=>({w:room*v/sum,f:e?+(i===S.entry.p):1}))}
 const capNow=()=>H*(S.screen==='entry'?.082:S.screen==='win'?.1:.135);
-const sizeOf=(w,f,cap,len)=>Math.max(12,Math.min(cap*(.72+.28*f),(w-9)/(.392*len)));
+const inset=n=>n>4?11:21; // what a column must keep clear beside its score
+const sizeOf=(w,f,cap,len)=>Math.max(12,Math.min(cap*(.72+.28*f),(w-inset(S.players.length))/(.392*len)));
 function aim(){
   const a=app.getBoundingClientRect(),b=stage.getBoundingClientRect(),n=S.players.length,scr=S.screen;
-  const base=b.bottom-a.top,st=b.height,gut=28,room=W-gut-14,out={base,sx:-6,cols:[],tall:st,stage:st,ghost:0,n,who:-1,cap:capNow(),hot:null};
+  const base=b.bottom-a.top,st=b.height,gut=28,room=W-gut,out={base,sx:-6,cols:[],tall:st,stage:st,ghost:0,n,who:-1,cap:capNow(),hot:null};
   const grey=[150,146,168],col=(x0,x1,h,c,o,bands,fall,c2,f)=>({x0,x1,h,c,o,bands,fall,c2:c2||c,wait:0,peak:0,shade:0,f:f==null?1:f});
   if(scr==='setup'){ // eight seats; the taken ones are lit
     const w=room/MAX;
@@ -530,7 +534,7 @@ function apply(){
 const tint=i=>`--mid:${HUES[hue(i)][1]};--c:${HUES[hue(i)][0]};--ct:${HUES[hue(i)][1]}`,tc=i=>`--t:${HUES[hue(i)][1]}`;
 const size=()=>S.players.length>6?' crowd':S.players.length>4?' many':'';
 // totals as big as the column allows, so the far side of the table can read them
-const totalSize=(t,cap)=>{const len=Math.max(...t.map(v=>(''+Math.abs(v)).length+(v<0?.8:0)),2);return Math.floor(Math.min(cap,((app.clientWidth-42)/t.length-9)/(.392*len)))};
+const totalSize=(t,cap)=>{const len=Math.max(...t.map(v=>(''+Math.abs(v)).length+(v<0?.8:0)),2);return Math.floor(Math.min(cap,((app.clientWidth-28)/t.length-inset(t.length))/(.392*len)))};
 const table=(rows,cell)=>{const t=sums(rows);return `<div class="sr">${t.map((v,i)=>`${esc(name(i))}, total ${num(v)}. `).join('')}</div><table><colgroup><col style="width:28px">${t.map(()=>'<col>').join('')}</colgroup><tbody>${rows.map((r,ri)=>`<tr><th scope="row">${ri+1}</th>${S.players.map((_,i)=>`<td>${cell(r[i],ri,i)}</td>`).join('')}</tr>`).join('')}</tbody></table>`};
 const everyone=()=>S.players.map((_,i)=>i);
 
@@ -786,7 +790,7 @@ function finale(quiet){
   if(!quiet){if(still)tune.win(w0,0);else{tune.flood();for(let k=0;k<nr;k++){const ld=front(cum[k+1]);if(ld>=0)tune.beat(ld,(P.LEAD+k*P.STEP)/1000)}tune.win(w0,P.T2/1000)}}
   if(still){film=null;X.set(G);V.fill(0);h.classList.add('in');return wake()}
   fx.burst=now;fx.bo=null;
-  const M=Math.max(1,...cum.flat()),st=end.stage,gut=28,w=(W-gut-14)/n,grey=[150,146,168];
+  const M=Math.max(1,...cum.flat()),st=end.stage,gut=28,w=(W-gut)/n,grey=[150,146,168];
   const frame=(k,f)=>{const v=cum[k].map((x,i)=>mix(x,cum[Math.min(nr,k+1)][i],f)),ld=front(v),cols=[];
     for(let i=0;i<MAX;i++){
       if(i>=n){cols.push({x0:W,x1:W,h:0,c:grey,c2:grey,o:0,bands:[],fall:0,wait:0,peak:0,shade:0,f:1});continue}
@@ -920,7 +924,7 @@ function drop(p,r){ // called before the page changes; what it returns is called
   const o=$('eo');if(!o||!o.textContent||calm.matches||!cur)return()=>{};
   const a=app.getBoundingClientRect(),q=o.getBoundingClientRect(),text=o.textContent,fs=parseFloat(getComputedStyle(o).fontSize),k=27/fs,x0=q.left+q.width/2-a.left,y0=q.top+q.height/2-a.top;
   return()=>{const tr=$('es')&&$('es').querySelectorAll('tr')[r],c=tr&&tr.children[p+1];if(!c)return;const b=c.getBoundingClientRect();
-    fly(text,x0,y0,goal.cols[p].x1-8-q.width*k/2,b.top+b.height/2-a.top,{size:fs,k1:k,a1:0,ms:300,ease:'cubic-bezier(.3,.1,.3,1)'})}}
+    fly(text,x0,y0,goal.cols[p].x1-(p===S.players.length-1?inset(p+1)-1:8)-q.width*k/2,b.top+b.height/2-a.top,{size:fs,k1:k,a1:0,ms:300,ease:'cubic-bezier(.3,.1,.3,1)'})}}
 function next(){
   const e=S.entry;if(e.row[e.p]==null)return;if(todo)apply();
   if(e.fix){S.rounds[e.r][e.p]=e.row[e.p];S.entry=S.held;S.held=null;tune.fixed(e.p);return settle()}
