@@ -289,9 +289,9 @@ void main(){
     }else if(x>0.)L+=uC[i]*A.w*uB[i].x*pow(u,2.4)*R*(exp(up/120.)*.5+exp(up/14.)*.35);
   }
   // the source grows, and the room fills with light, the nearer the game is to its end
-  L+=vec3(1.,.86,.6)*(exp(-r/(13.+12.*e))*(.9+.6*e)+exp(-r/(45.+70.*e))*.3*e)*step(0.,x+30.);
-  float beams=pow(n1(an*38.+uT*.12),3.)*.9+sq(n1(an*13.-uT*.07))*.5;
-  L+=mix(vec3(1.,.88,.66),uAmb,.55)*beams*e*e*(.24*exp(-r/(uH*.55))+.04)*on*smoothstep(0.,.3,an);
+  L+=vec3(1.,.86,.6)*(exp(-r/(13.+12.*e))*(.9+.6*e)+exp(-r/(45.+70.*e))*.3*e);
+  float ab=atan(up,x),beams=pow(n1(ab*38.+uT*.12),3.)*.9+sq(n1(ab*13.-uT*.07))*.5; // all the way round: on a wide screen there is room to the left of the source
+  L+=mix(vec3(1.,.88,.66),uAmb,.55)*beams*e*e*(.24*exp(-r/(uH*.55))+.04)*step(0.,up)*smoothstep(0.,.3,ab)*smoothstep(0.,.3,3.1416-ab);
   float ring=exp(-sq((r-uPulse.x)/60.))*uPulse.y;L*=1.+ring*2.6;L+=uAmb*ring*.2;
   L+=uAmb*(.34*exp(-r/(uH*.3))+.08*exp(-r/(uH*.8))+.008)*(.1+1.25*e);
   // below zero, a blade is a shadow
